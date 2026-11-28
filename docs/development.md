@@ -27,7 +27,7 @@ visible. The jobs and timings are described in [docker/docker_doc.md](../docker/
 `main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Production
 image**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic parser)**,
 **Fuzz (IBKR parser)**, **format-check**, **Frontend**, **Browser tests**,
-**Coverage (current)**, **Coverage (baseline)** and **coverage**. **Required
+**Coverage (current)**, **Coverage (baseline)** and **Coverage**. **Required
 issue reference** is a separate workflow; it requires the pull request's `Related issue` section
 to contain an issue reference or exactly `N/A`.
 
@@ -591,7 +591,7 @@ Counters are reset between suites, and all three reports use the same production
 lines, not an average or sum of the two suite percentages.
 
 The `Coverage (current)` and `Coverage (baseline)` jobs of the `CI` workflow measure the pull-request
-commit and its exact base commit in parallel, and the `coverage` job compares them. Its job
+commit and its exact base commit in parallel, and the `Coverage` job compares them. Its job
 summary and pull-request comment show unit, integration, and combined coverage against the base.
 All three HTML reports are available in one artifact. Only a decrease in combined coverage triggers
 the existing warning; it does not currently block merging.

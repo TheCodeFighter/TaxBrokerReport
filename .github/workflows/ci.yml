@@ -300,7 +300,8 @@ jobs:
 
           "$CLI_BINARY" report --year 2024 --taxpayer taxpayer.json --out out \
               --trade-republic "$name" 2> stderr.txt || true
-          head -n 1 stderr.txt > first_line.txt
+          # Windows writes the text stream of stderr with CR LF line ends; the check is about the name.
+          head -n 1 stderr.txt | tr -d '\r' > first_line.txt
           cmp first_line.txt expected.txt
 
           # The manifest is stored as text in the program. The linker may write the element with a
@@ -802,7 +803,8 @@ jobs:
           retention-days: 1
 
   coverage:
-    # Keep this job id stable: it is the check name that the main-branch protection rule requires.
+    # The displayed name is the check name that the main-branch protection rule requires.
+    name: Coverage
     if: github.event_name == 'pull_request'
     needs: coverage-measure
     runs-on: ubuntu-latest
