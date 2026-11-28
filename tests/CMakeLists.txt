@@ -44,6 +44,7 @@ add_executable(taxbroker_unit_tests
     unit/failure_resolution_stage_test.cpp
     unit/fee_summary_test.cpp
     unit/http_server_bind_test.cpp
+    unit/http_socket_handle_test.cpp
     unit/capital_gains_report_builder_test.cpp
     unit/capital_report_gates_test.cpp
     unit/console_code_page_test.cpp
@@ -167,7 +168,9 @@ tbr_add_windows_manifest(taxbroker_unit_tests)
 
 # The access lists, owners, links and junctions of the private files and folders on Windows.
 if(WIN32)
-    target_sources(taxbroker_unit_tests PRIVATE unit/windows_private_file_test.cpp)
+    target_sources(taxbroker_unit_tests PRIVATE
+        unit/windows_private_file_test.cpp
+        unit/console_close_test.cpp)
 endif()
 
 if(LibXml2_FOUND)
