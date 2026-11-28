@@ -1,5 +1,7 @@
 #include "http_server.hpp"
 
+#include "http_socket_handle.hpp"
+
 #include "taxbroker/exception_kind.hpp"
 #include "taxbroker/logging.hpp"
 
@@ -15,10 +17,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-
-#if !defined(_WIN32)
-#include <fcntl.h>
-#endif
 
 namespace taxbroker {
 
@@ -371,12 +369,7 @@ struct HttpServer::Impl {
         try
         {
             mAcceptor.open(endpoint.protocol());
-
-#if !defined(_WIN32)
-            // Asio does not mark its sockets close-on-exec, so the browser that xdg-open starts
-            // would keep the port open after the server ends. It cannot fail on an open socket.
-            (void)::fcntl(mAcceptor.native_handle(), F_SETFD, FD_CLOEXEC);
-#endif
+            keepFromChildProcesses(mAcceptor);
 
 #if defined(_WIN32)
             // On Windows SO_REUSEADDR lets another program bind the same port while this one

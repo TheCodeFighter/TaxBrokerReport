@@ -251,6 +251,7 @@ add_library(taxbroker_server_lib STATIC
     server/browser_open.cpp
     server/http_message.cpp
     server/http_server.cpp
+    server/http_socket_handle.cpp
     server/log_level_routes.cpp
     server/multipart.cpp
     server/profile_routes.cpp
@@ -263,6 +264,11 @@ add_library(taxbroker_server_lib STATIC
     server/state_folder.cpp
     server/static_files.cpp
 )
+
+# Windows only: the console close handler (its header is empty elsewhere).
+if(WIN32)
+    target_sources(taxbroker_server_lib PRIVATE server/console_close.cpp)
+endif()
 
 # The files of the built frontend (frontend/, scripts/frontend.sh) are embedded in the server, so
 # the application needs no file at run time. Without TAXBROKER_FRONTEND_DIR the server serves only

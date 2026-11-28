@@ -411,7 +411,6 @@ junctions (`tests/unit/windows_private_file_test.cpp`).
 
 | Test | Where | Reason |
 | --- | --- | --- |
-| `BrowserOpenTest.StartsXdgOpenWithTheFileAsItsOnlyArgument` | Windows, macOS | the browser opens with `xdg-open` on Linux only |
 | `StateFolderTest.FolderWhoseModeCannotBeChangedIsRefused...` | Windows, macOS | the test needs procfs, which exists on Linux only |
 | `ReportCommandTest` (three "file that cannot be read" tests) | Windows | a file mode of none does not stop the owner from reading on Windows, so the test cannot make an unreadable file |
 | `WindowsPrivateFileTest` symbolic link tests, `WindowsPrivateFolderTest` owner tests | Windows | only when the runner may not make a symbolic link or set another owner |
@@ -432,6 +431,12 @@ allocation hook cannot work gets a listed `Not built yet:` skip instead of a sil
   to an explicit file (`TBR_LOG_FILE`, `ProfileStore(file, location)`, `ServerConfig::mLaunchFile`)
   and the folder choice is tested by comparing paths. On macOS a test that writes uses a temporary
   `HOME`.
+- **Server integration tests:** `ServerTest`, `ServerStopTest`, `ServerRunTest` and
+  `ServerMixedRunTest` build and run on Linux only. They put the launch file, the log and the
+  profile in a test folder through the XDG variables; macOS ignores them and Windows takes the
+  folder from the system, which a test cannot change. The native jobs build the unit tests and
+  the two programs; the opener, the socket handle and the console close have unit tests of their
+  own there.
 - **UTF-8:** `resources/windows/taxbroker.manifest` (the active code page UTF-8 and long paths) is
   linked into `taxbroker`, `taxbroker_server` and both test programs, so `argv`, `path::string()` and
   spdlog's file names are UTF-8 on Windows 10 version 1903 or newer. `utf8FromPath` and
@@ -451,8 +456,19 @@ allocation hook cannot work gets a listed `Not built yet:` skip instead of a sil
   scanner, the browser reading the launch file) holds the target open without delete sharing. The
   old file then stays, the temporary file is deleted, and the save reports an error: no data is
   lost.
+- Closing the console window stops the server like Ctrl+C. Windows ends the process about 5
+  seconds after the close event, whatever the handler does, so the server waits at most 4 seconds
+  for its clean end (launch file removed, log shut down). Logoff and shutdown are not handled: Windows does not send them to a
+  console program that loads `user32.dll`, and the shell opener loads it. The launch file then
+  stays behind; its link no longer works, and the next start writes a new file.
 - The GitHub Windows runner runs as an administrator, so no test runs as a standard user. That is
   checked by hand with `icacls` before the first Windows package.
+
+### Known limits on every platform
+
+- The launch file is a user-only file with the link token in it. A user who set `.html` files to
+  open in an editor gets the page source in that editor, token included. The printed link is the
+  way in; the user guide says so. No code can change it, as the file is the user's own.
 
 ## Test suites
 
