@@ -38,10 +38,10 @@ template <class Duration> void PrintTo(const sys_time<Duration>& aTime, std::ost
 
 /// Prints a weekday as its English short name, or its number when it is not 0 to 6.
 inline void PrintTo(const weekday& aWeekday, std::ostream* aOut) {
-    constexpr const char* kNames[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     const unsigned number = aWeekday.c_encoding();
     if (number < 7)
     {
+        constexpr const char* kNames[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
         *aOut << kNames[number];
     }
     else
