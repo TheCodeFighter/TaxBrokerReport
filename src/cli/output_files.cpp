@@ -1,5 +1,7 @@
 #include "output_files.hpp"
 
+#include "taxbroker/environment.hpp"
+
 #include <algorithm>
 #include <iterator>
 #include <system_error>
@@ -89,7 +91,7 @@ ReplaceResult replaceFiles(const std::vector<FileReplacement>& aReplacements) {
 
             if (restoreError)
             {
-                result.mNotRestored.push_back(replacement.mFinal.filename().string());
+                result.mNotRestored.push_back(utf8FromPath(replacement.mFinal.filename()));
             }
         }
 
@@ -121,7 +123,7 @@ ReplaceResult replaceFiles(const std::vector<FileReplacement>& aReplacements) {
     {
         if (!undo(*step))
         {
-            result.mNotRestored.push_back(step->mFinal.filename().string());
+            result.mNotRestored.push_back(utf8FromPath(step->mFinal.filename()));
         }
     }
 

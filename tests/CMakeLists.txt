@@ -46,6 +46,7 @@ add_executable(taxbroker_unit_tests
     unit/http_server_bind_test.cpp
     unit/capital_gains_report_builder_test.cpp
     unit/capital_report_gates_test.cpp
+    unit/console_code_page_test.cpp
     unit/corporate_actions_test.cpp
     unit/decision_prompts_test.cpp
     unit/decision_session_test.cpp
@@ -162,6 +163,8 @@ target_compile_definitions(taxbroker_unit_tests
     TAXBROKER_SCHEMA_DIR="${CMAKE_SOURCE_DIR}/resources/xml/schemas"
 )
 
+tbr_add_windows_manifest(taxbroker_unit_tests)
+
 # The access lists, owners, links and junctions of the private files and folders on Windows.
 if(WIN32)
     target_sources(taxbroker_unit_tests PRIVATE unit/windows_private_file_test.cpp)
@@ -231,6 +234,8 @@ target_compile_definitions(taxbroker_integration_tests
     PRIVATE
     TAXBROKER_SCHEMA_DIR="${CMAKE_SOURCE_DIR}/resources/xml/schemas"
 )
+
+tbr_add_windows_manifest(taxbroker_integration_tests)
 
 if(LibXml2_FOUND)
     target_link_libraries(taxbroker_integration_tests PRIVATE LibXml2::LibXml2)

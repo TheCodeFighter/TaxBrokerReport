@@ -15,4 +15,8 @@ namespace taxbroker {
 /// is turned into wide characters, so a name with a letter like `č` stays the same folder.
 [[nodiscard]] std::filesystem::path pathFromUtf8(std::string_view aText);
 
+/// The path as UTF-8 text (the same bytes on every platform). `path::string()` gives the ANSI code
+/// page on Windows, so a name like `davčni.csv` is garbled or throws; this does not.
+[[nodiscard]] std::string utf8FromPath(const std::filesystem::path& aPath);
+
 } // namespace taxbroker

@@ -2,6 +2,7 @@
 #include "../support/log_capture.hpp"
 #include "parsers/traderepublic_parser.hpp"
 #include "taxbroker/diagnostics.hpp"
+#include "taxbroker/environment.hpp"
 #include "taxbroker/exact_arithmetic.hpp"
 #include "taxbroker/input_file.hpp"
 #include "taxbroker/types.hpp"
@@ -3477,6 +3478,20 @@ TEST(TradeRepublicParserTest, ReturnsAStructuredErrorWhenTheCsvCannotBeOpened) {
     EXPECT_FALSE(diagnostic.mTransactionId.has_value());
     EXPECT_FALSE(diagnostic.mField.has_value());
     EXPECT_EQ(diagnostic.mMessage.find(missingPath.parent_path().string()), std::string::npos);
+}
+
+TEST(TradeRepublicParserTest, TheSourceNameOfAFileWithANonAsciiNameIsUtf8) {
+    // "davčni.csv": the letter č is the two bytes C4 8D. The file is missing, so the structured
+    // error names it; the name must come back byte for byte on every platform.
+    const std::filesystem::path missingPath = std::filesystem::temp_directory_path() /
+                                              "taxbroker_nonexistent_parser_input" /
+                                              pathFromUtf8("dav\xC4\x8Dni.csv");
+
+    tr::TradeRepublicParser parser;
+    const ParseResult parseResult = parser.parseFile(missingPath);
+
+    ASSERT_EQ(parseResult.mDiagnostics.size(), 1U);
+    EXPECT_EQ(parseResult.mDiagnostics.front().mSourceFile, "dav\xC4\x8Dni.csv");
 }
 
 TEST(TradeRepublicParserTest, ReturnsAStructuredErrorWhenTheCsvPathIsAFolder) {

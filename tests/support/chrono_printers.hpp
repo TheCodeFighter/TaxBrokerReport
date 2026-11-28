@@ -8,6 +8,8 @@
 //
 // `PrintTo` is found through argument-dependent lookup, so it has to be in `std::chrono`, the
 // namespace of the time point. That is the only place GoogleTest looks for a standard type.
+// Adding a declaration to `std` is not allowed by the C++ standard, so this is a known exception:
+// it is test-only, and ADL finds a printer for `Date` and `SourceTimestamp` nowhere else.
 
 #include <chrono>
 #include <iomanip>

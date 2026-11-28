@@ -2,6 +2,7 @@
 
 #include "taxbroker/currency.hpp"
 #include "taxbroker/diagnostic_messages.hpp"
+#include "taxbroker/environment.hpp"
 #include "taxbroker/input_file.hpp"
 #include "utils/csv_text_reader.hpp"
 #include "utils/date_utils.hpp"
@@ -921,7 +922,7 @@ OfficialRateLoadResult loadEcbRateFiles(const std::vector<std::filesystem::path>
     // One file at a time, so only one file is in memory at once.
     for (std::size_t index = 0; index < aPaths.size(); ++index)
     {
-        const auto validName = SourceFilename::tryFromPath(aPaths[index].filename().string());
+        const auto validName = SourceFilename::tryFromPath(utf8FromPath(aPaths[index].filename()));
 
         // A path with no file name is reported without reading anything.
         if (!validName)

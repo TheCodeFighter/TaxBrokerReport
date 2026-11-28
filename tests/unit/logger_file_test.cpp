@@ -1,4 +1,6 @@
+#include "taxbroker/environment.hpp"
 #include "taxbroker/logging.hpp"
+#include "taxbroker/state_folder.hpp"
 
 #include <gtest/gtest.h>
 
@@ -85,52 +87,68 @@ TEST(LoggerLevelTest, EveryLevelHasASelectableName) {
     EXPECT_EQ(selectableLogLevelName(spdlog::level::off), "error");
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+
 TEST(LoggerFileTest, TheFileIsInTheStateHomeWhenItIsAbsolute) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/h, /s), which is not absolute on Windows";
-#else
     const auto file = logFilePath(envOf({{"XDG_STATE_HOME", "/s"}, {"HOME", "/h"}}));
 
     EXPECT_EQ(file, std::filesystem::path{"/s/taxbroker/taxbroker.log"});
-#endif
 }
 
 TEST(LoggerFileTest, TheFileIsInTheHomeStateFolderWithoutAStateHome) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/h, /s), which is not absolute on Windows";
-#else
     const auto file = logFilePath(envOf({{"HOME", "/h"}}));
 
     EXPECT_EQ(file, std::filesystem::path{"/h/.local/state/taxbroker/taxbroker.log"});
-#endif
 }
 
 TEST(LoggerFileTest, ARelativeStateHomeIsIgnored) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/h, /s), which is not absolute on Windows";
-#else
     const auto file = logFilePath(envOf({{"XDG_STATE_HOME", "rel"}, {"HOME", "/h"}}));
 
     EXPECT_EQ(file, std::filesystem::path{"/h/.local/state/taxbroker/taxbroker.log"});
-#endif
 }
+
+#endif
+
+#if defined(__APPLE__)
+
+TEST(LoggerFileTest, MacosFileIsInTheApplicationSupportFolderAndIgnoresXdg) {
+    const auto file = logFilePath(envOf({{"XDG_STATE_HOME", "/s"}, {"HOME", "/Users/a"}}));
+
+    EXPECT_EQ(file,
+              std::filesystem::path{"/Users/a/Library/Application Support/TaxBrokerReport/"
+                                    "taxbroker.log"});
+}
+
+#endif
+
+#if defined(_WIN32)
+
+TEST(LoggerFileTest, WindowsFileIsInTheStateFolderWithoutAnyVariable) {
+    // Only the path is compared: no test opens the log in the real folder of the user.
+    const auto file = logFilePath(envOf({}));
+
+    ASSERT_TRUE(file.has_value());
+    EXPECT_EQ(*file, stateFolder(envOf({})) / "taxbroker.log");
+}
+
+#endif
+
+#if !defined(_WIN32)
 
 TEST(LoggerFileTest, WithoutAnAbsoluteHomeThereIsNoFile) {
     EXPECT_FALSE(logFilePath(envOf({})).has_value());
     EXPECT_FALSE(logFilePath(envOf({{"HOME", "relative"}})).has_value());
 }
 
+#endif
+
 TEST(LoggerFileTest, TheLogFileVariableWins) {
     const auto file = logFilePath(envOf({{"TBR_LOG_FILE", "/f.log"}, {"HOME", "/h"}}));
 
     EXPECT_EQ(file, std::filesystem::path{"/f.log"});
 }
+
+#if !defined(_WIN32) && !defined(__APPLE__)
 
 TEST(LoggerFileTest, TheDefaultFileIsOpenedInAPrivateStateFolder) {
     const TempFolder temp("default_file");
@@ -139,13 +157,31 @@ TEST(LoggerFileTest, TheDefaultFileIsOpenedInAPrivateStateFolder) {
     EXPECT_NE(sink, nullptr);
     EXPECT_TRUE(std::filesystem::exists(temp.path() / "taxbroker" / "taxbroker.log"));
 
-#if !defined(_WIN32)
-    // On Windows the access list of the folder is checked in windows_private_file_test.cpp.
     struct stat info{};
     ASSERT_EQ(::stat((temp.path() / "taxbroker").c_str(), &info), 0);
     EXPECT_EQ(info.st_mode & 0777U, 0700U); // owner only
-#endif
 }
+
+#endif
+
+#if defined(__APPLE__)
+
+TEST(LoggerFileTest, MacosDefaultFileIsOpenedInAPrivateFolderUnderHome) {
+    // A temporary HOME keeps the test out of the real Library folder of the user.
+    const TempFolder temp("default_file_macos");
+    const auto sink = openLogFile(envOf({{"HOME", temp.path().string()}}), false);
+    const std::filesystem::path folder =
+        temp.path() / "Library" / "Application Support" / "TaxBrokerReport";
+
+    EXPECT_NE(sink, nullptr);
+    EXPECT_TRUE(std::filesystem::exists(folder / "taxbroker.log"));
+
+    struct stat info{};
+    ASSERT_EQ(::stat(folder.c_str(), &info), 0);
+    EXPECT_EQ(info.st_mode & 0777U, 0700U); // owner only
+}
+
+#endif
 
 TEST(LoggerFileTest, ALogFileVariableIsOpenedWithoutMakingTheStateFolder) {
     const TempFolder temp("explicit_file");
@@ -173,8 +209,24 @@ TEST(LoggerFileTest, TruncateEmptiesTheFileAndAppendKeepsIt) {
     EXPECT_EQ(std::filesystem::file_size(file), 0U);
 }
 
+#if !defined(_WIN32)
+
 TEST(LoggerFileTest, WithoutAFilePathThereIsNoSink) {
     EXPECT_EQ(openLogFile(envOf({}), false), nullptr);
+}
+
+#endif
+
+TEST(LoggerFileTest, AFileInAFolderWithANonAsciiNameIsOpened) {
+    // The folder "dav\xC4\x8Dni" (letter c with a caron). On Windows spdlog opens the narrow
+    // name, which is UTF-8 only because the test program carries the UTF-8 manifest.
+    const TempFolder temp("non_ascii_log");
+    const std::filesystem::path folder = temp.path() / pathFromUtf8("dav\xC4\x8Dni");
+    std::filesystem::create_directories(folder);
+    const std::filesystem::path file = folder / "taxbroker.log";
+
+    EXPECT_NE(openLogFile(envOf({{"TBR_LOG_FILE", utf8FromPath(file)}}), false), nullptr);
+    EXPECT_TRUE(std::filesystem::exists(file));
 }
 
 TEST(LoggerFileTest, AFileThatCannotBeOpenedGivesNoSink) {

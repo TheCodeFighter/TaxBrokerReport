@@ -258,6 +258,8 @@ TEST(ProfileStoreTest, RemoveThrowsWithoutThePathWhenTheNameIsAFolder) {
     EXPECT_EQ(messageOfThrow([&]() { store.remove(); }), "cannot delete the profile file");
 }
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+
 TEST(ProfileStoreTest, TheStoreOfTheUserIsInTheDataFolder) {
     const TempFolder temp("for_user");
     const ProfileStore store = ProfileStore::forUser(
@@ -276,30 +278,18 @@ TEST(ProfileStoreTest, TheLocationOfAFileOutsideHomeIsLeftOut) {
 }
 
 TEST(ProfileStoreTest, TheLocationOfTheDefaultFolderStartsWithATilde) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows data folder is not built yet: the test names a Linux path "
-           "(/home/u), which is not absolute on Windows";
-#else
     // A relative XDG_DATA_HOME is ignored.
     const ProfileStore store =
         ProfileStore::forUser(envOf({{"XDG_DATA_HOME", "data"}, {"HOME", "/home/u"}}));
 
     EXPECT_EQ(store.location(), "~/.local/share/taxbroker/profile.json");
-#endif
 }
 
 TEST(ProfileStoreTest, TheLocationOfADataFolderUnderHomeStartsWithATilde) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows data folder is not built yet: the test names a Linux path "
-           "(/home/u), which is not absolute on Windows";
-#else
     const ProfileStore store =
         ProfileStore::forUser(envOf({{"XDG_DATA_HOME", "/home/u/data"}, {"HOME", "/home/u"}}));
 
     EXPECT_EQ(store.location(), "~/data/taxbroker/profile.json");
-#endif
 }
 
 TEST(ProfileStoreTest, TheLocationIsLeftOutWhenHomeIsNotAbsolute) {
@@ -327,5 +317,56 @@ TEST(ProfileStoreTest, WithoutAnyFolderTheStoreOfTheUserHasNoFileAndNoLocation) 
               "there is no data folder for the profile file");
     EXPECT_EQ(messageOfThrow([&]() { store.remove(); }), "no exception");
 }
+
+#endif
+
+#if defined(__APPLE__)
+
+TEST(ProfileStoreTest, MacosStoreOfTheUserIsInTheApplicationSupportFolder) {
+    // A temporary HOME keeps the test out of the real Library folder of the user.
+    const TempFolder temp("for_user_macos");
+    const ProfileStore store = ProfileStore::forUser(
+        envOf({{"HOME", temp.path().string()}, {"XDG_DATA_HOME", "/ignored"}}));
+
+    store.write("{}\n");
+
+    EXPECT_EQ(readAll(temp.path() / "Library" / "Application Support" / "TaxBrokerReport" /
+                      "profile.json"),
+              "{}\n");
+}
+
+TEST(ProfileStoreTest, MacosLocationStartsWithATilde) {
+    const ProfileStore store = ProfileStore::forUser(envOf({{"HOME", "/Users/a"}}));
+
+    EXPECT_EQ(store.location(), "~/Library/Application Support/TaxBrokerReport/profile.json");
+}
+
+TEST(ProfileStoreTest, MacosLocationIsLeftOutWhenHomeIsTheRootFolder) {
+    const ProfileStore store = ProfileStore::forUser(envOf({{"HOME", "/"}}));
+
+    EXPECT_EQ(store.location(), std::nullopt);
+}
+
+TEST(ProfileStoreTest, MacosWithoutHomeTheStoreHasNoFileAndNoLocation) {
+    const ProfileStore store = ProfileStore::forUser(envOf({}));
+
+    EXPECT_EQ(store.location(), std::nullopt);
+    EXPECT_EQ(store.read(100), std::nullopt);
+    EXPECT_EQ(messageOfThrow([&]() { store.write("{}\n"); }),
+              "there is no data folder for the profile file");
+}
+
+#endif
+
+#if defined(_WIN32)
+
+TEST(ProfileStoreTest, WindowsLocationNamesTheVariableAndNotTheUser) {
+    // No test writes: the folder is the real one of the user.
+    const ProfileStore store = ProfileStore::forUser(envOf({}));
+
+    EXPECT_EQ(store.location(), "%LOCALAPPDATA%\\TaxBrokerReport\\profile.json");
+}
+
+#endif
 
 } // namespace

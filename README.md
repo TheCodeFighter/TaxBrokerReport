@@ -81,10 +81,17 @@ logs in within 3 minutes, and after 60 minutes without use. The command line
 is `taxbroker report --help`; `taxbroker --version` prints the version.
 
 To remove it: delete the unpacked folder (tar.gz), run `sudo apt remove taxbroker` (deb) or
-delete the file (AppImage). The program keeps two folders of its own, which you delete yourself
-if you no longer need them: `~/.local/share/taxbroker/` (the saved taxpayer details, only if you
+delete the file (AppImage). The program keeps its own folders, which you delete yourself if you no
+longer need them. On Linux: `~/.local/share/taxbroker/` (the saved taxpayer details, only if you
 chose to save them) and `~/.local/state/taxbroker/` (the log, which holds no amounts, names or
-paths). The packages hold the disclaimer below in their README and licence files.
+paths). On macOS and Windows one folder holds both: `~/Library/Application Support/TaxBrokerReport/`
+on macOS and `%LOCALAPPDATA%\TaxBrokerReport\` on Windows (the saved details are per computer, and
+are not copied to other computers of a company network). The packages hold the disclaimer below in
+their README and licence files.
+
+Windows needs version 10 1903 or newer, so that file names with letters such as `č`, `š` and `ž`
+work. A path over 260 characters works only when the Windows setting `LongPathsEnabled` is on. A
+cloud file (for example OneDrive "Files On-Demand") is downloaded when the program reads it.
 
 ## Build and run
 

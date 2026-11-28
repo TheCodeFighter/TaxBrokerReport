@@ -126,4 +126,10 @@ std::filesystem::path pathFromUtf8(std::string_view aText) {
 
 #endif
 
+std::string utf8FromPath(const std::filesystem::path& aPath) {
+    const std::u8string text = aPath.u8string();
+
+    return std::string(reinterpret_cast<const char*>(text.data()), text.size());
+}
+
 } // namespace taxbroker

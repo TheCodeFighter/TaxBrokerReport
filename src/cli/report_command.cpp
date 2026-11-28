@@ -14,6 +14,7 @@
 #include "taxbroker/build_info.hpp"
 #include "taxbroker/currency.hpp"
 #include "taxbroker/decision_session.hpp"
+#include "taxbroker/environment.hpp"
 #include "taxbroker/exception_kind.hpp"
 #include "taxbroker/input_file.hpp"
 #include "taxbroker/logging.hpp"
@@ -300,7 +301,7 @@ struct HelpRequested {};
 /// Only the last part of a path, so no folder of the user is printed. A path that ends in a
 /// separator has no file name; a placeholder is printed then.
 std::string fileNameOf(const std::filesystem::path& aPath) {
-    const std::string name = aPath.filename().string();
+    const std::string name = utf8FromPath(aPath.filename());
 
     return name.empty() ? "<no file name>" : name;
 }
@@ -346,12 +347,12 @@ parseReportArguments(std::span<const std::string> aArguments) {
         {
             if (list == nullptr)
             {
-                return UsageError{
-                    (argument.empty() ? std::string{"An empty argument"} : fileNameOf(argument)) +
-                    " is not after a file option such as --trade-republic."};
+                return UsageError{(argument.empty() ? std::string{"An empty argument"}
+                                                    : fileNameOf(pathFromUtf8(argument))) +
+                                  " is not after a file option such as --trade-republic."};
             }
 
-            list->emplace_back(argument);
+            list->emplace_back(pathFromUtf8(argument));
             ++listFiles;
             continue;
         }
@@ -521,8 +522,8 @@ parseReportArguments(std::span<const std::string> aArguments) {
     }
 
     options.mYear = *year;
-    options.mTaxpayerPath = *taxpayerText;
-    options.mOutputDirectory = *outputText;
+    options.mTaxpayerPath = pathFromUtf8(*taxpayerText);
+    options.mOutputDirectory = pathFromUtf8(*outputText);
     options.mFilingType = selfReport ? FilingType::SelfReport : FilingType::Original;
     options.mAskQuestions = !noInput;
     options.mDeveloperMode = developerExport;
@@ -2216,7 +2217,7 @@ int runCli(std::span<const std::string> aArguments,
     if (command != "report")
     {
         // Only the last part, so a CSV path given without `report` prints no folder.
-        aErr << "taxbroker: unknown command " << fileNameOf(command) << ".\n"
+        aErr << "taxbroker: unknown command " << fileNameOf(pathFromUtf8(command)) << ".\n"
              << "Run 'taxbroker --help' for the commands.\n";
         return kExitFailure;
     }

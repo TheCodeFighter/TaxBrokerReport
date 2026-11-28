@@ -78,32 +78,71 @@ std::string percentEncode(std::string_view aText) {
     return encoded;
 }
 
-/// The folders for the page in order: the launch folder (when `XDG_RUNTIME_DIR` is absolute),
-/// then the state folder. The state folder may throw when there is none.
-std::vector<std::filesystem::path> pageFolders(const EnvLookup& aEnv) {
-    std::vector<std::filesystem::path> folders;
+/// The folder of the runtime state, tried first on Linux only; a snap browser reads it there.
+std::optional<std::filesystem::path> runtimeFolder(const EnvLookup& aEnv) {
+#if defined(_WIN32) || defined(__APPLE__)
+    static_cast<void>(aEnv);
 
+    return std::nullopt;
+#else
     const std::optional<std::filesystem::path> runtimeDir =
         absoluteEnvironmentPath(aEnv, "XDG_RUNTIME_DIR");
 
-    if (runtimeDir.has_value())
+    if (!runtimeDir.has_value())
     {
-        folders.push_back(*runtimeDir / "taxbroker");
+        return std::nullopt;
     }
 
+    return *runtimeDir / "taxbroker";
+#endif
+}
+
+/// The folders for the page in order: the launch folder (Linux only), then the state folder. The
+/// state folder may throw when there is none.
+std::vector<std::filesystem::path> pageFolders(const EnvLookup& aEnv) {
+    std::optional<std::filesystem::path> state;
+
     try
-    { folders.push_back(stateFolder(aEnv)); } catch (const std::exception&)
+    { state = stateFolder(aEnv); } catch (const std::exception&)
     {
         // No state folder: only the launch folder is left.
+    }
+
+    return pageFoldersFor(runtimeFolder(aEnv), state);
+}
+
+} // namespace
+
+std::vector<std::filesystem::path>
+pageFoldersFor(const std::optional<std::filesystem::path>& aRuntime,
+               const std::optional<std::filesystem::path>& aState) {
+    std::vector<std::filesystem::path> folders;
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+    // Linux: the runtime folder first.
+    if (aRuntime.has_value())
+    {
+        folders.push_back(*aRuntime);
+    }
+#else
+    // Windows and macOS have one folder only: the runtime folder is ignored.
+    static_cast<void>(aRuntime);
+#endif
+
+    if (aState.has_value())
+    {
+        folders.push_back(*aState);
     }
 
     return folders;
 }
 
-} // namespace
-
-std::string makeStartFailurePage(std::string_view aError, std::string_view aVersion) {
+std::string makeStartFailurePage(std::string_view aError,
+                                 std::string_view aVersion,
+                                 std::string_view aLogLocation) {
     const std::string error = escapeHtml(aError);
+    // Without a known location the sentence names the file only.
+    const std::string log = escapeHtml(aLogLocation.empty() ? "taxbroker.log" : aLogLocation);
     const std::string version = escapeHtml(aVersion);
     const std::string subject =
         percentEncode("TaxBrokerReport " + std::string(aVersion) + " did not start");
@@ -122,9 +161,9 @@ std::string makeStartFailurePage(std::string_view aError, std::string_view aVers
            error +
            "</code></p>\n"
            "<p>Program zaženite znova. Če se spet ne zažene, pošljite datoteko dnevnika "
-           "<code>~/.local/state/taxbroker/taxbroker.log</code> na <a href=\"" +
-           mailto + "\">" + std::string(kMailAddress) + "</a> ali odprite prijavo na <a href=\"" +
-           std::string(kIssuesLink) +
+           "<code>" +
+           log + "</code> na <a href=\"" + mailto + "\">" + std::string(kMailAddress) +
+           "</a> ali odprite prijavo na <a href=\"" + std::string(kIssuesLink) +
            "\">GitHubu</a>.</p>\n"
            "<p><small>Različica " +
            version +
@@ -135,9 +174,9 @@ std::string makeStartFailurePage(std::string_view aError, std::string_view aVers
            error +
            "</code></p>\n"
            "<p>Start the program again. If it fails again, send the log file "
-           "<code>~/.local/state/taxbroker/taxbroker.log</code> to <a href=\"" +
-           mailto + "\">" + std::string(kMailAddress) + "</a> or open an issue on <a href=\"" +
-           std::string(kIssuesLink) +
+           "<code>" +
+           log + "</code> to <a href=\"" + mailto + "\">" + std::string(kMailAddress) +
+           "</a> or open an issue on <a href=\"" + std::string(kIssuesLink) +
            "\">GitHub</a>.</p>\n"
            "<p><small>Version " +
            version +
@@ -154,7 +193,7 @@ std::string makeStartFailurePage(std::string_view aError, std::string_view aVers
 
 std::optional<std::filesystem::path>
 writeStartFailurePage(const EnvLookup& aEnv, std::string_view aError, std::string_view aVersion) {
-    const std::string page = makeStartFailurePage(aError, aVersion);
+    const std::string page = makeStartFailurePage(aError, aVersion, logLocationText(aEnv));
 
     // The launch folder may be the very reason the start failed, so the state folder is the
     // second try.

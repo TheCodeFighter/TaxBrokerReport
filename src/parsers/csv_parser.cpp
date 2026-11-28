@@ -1,6 +1,7 @@
 #include "parsers/csv_parser.hpp"
 
 #include "taxbroker/diagnostic_messages.hpp"
+#include "taxbroker/environment.hpp"
 #include "taxbroker/input_file.hpp"
 #include "taxbroker/logging.hpp"
 
@@ -11,7 +12,7 @@
 namespace taxbroker {
 
 ParseResult CsvParser::parseFile(const std::filesystem::path& aPath, std::size_t aSourceIndex) {
-    const std::string name = aPath.filename().string();
+    const std::string name = utf8FromPath(aPath.filename());
 
     // A path with no file name is reported by `parse` without reading anything.
     if (!SourceFilename::tryFromPath(name))

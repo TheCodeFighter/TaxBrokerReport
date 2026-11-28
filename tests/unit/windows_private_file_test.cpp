@@ -2,6 +2,8 @@
 // code. Linux and macOS check the same rules with POSIX modes in the profile store, launch file
 // and state folder tests. The file is added to the test program only on Windows.
 
+#include "../support/windows_junction.hpp"
+
 #include "server/launch_file.hpp"
 #include "server/profile_store.hpp"
 #include "taxbroker/private_file.hpp"
@@ -153,13 +155,7 @@ SECURITY_ATTRIBUTES everyoneAttributes(PSECURITY_DESCRIPTOR* aDescriptor) {
     return attributes;
 }
 
-/// Makes a junction with `mklink /J`; a junction needs no special right. False when it failed.
-bool makeJunction(const std::filesystem::path& aLink, const std::filesystem::path& aTarget) {
-    const std::string command =
-        "mklink /J \"" + aLink.string() + "\" \"" + aTarget.string() + "\" > nul";
-
-    return std::system(command.c_str()) == 0 && std::filesystem::exists(aLink);
-}
+using test::makeJunction;
 
 /// The text of the exception that the call throws, or "no exception".
 std::string messageOfThrow(const std::function<void()>& aCall) {

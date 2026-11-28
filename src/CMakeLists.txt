@@ -90,6 +90,7 @@ add_library(taxbroker_core STATIC
     utils/currency.cpp
     utils/date_utils.cpp
     utils/diagnostic_messages.cpp
+    utils/console_code_page.cpp
     utils/environment.cpp
     utils/exception_kind.cpp
     utils/exact_arithmetic.cpp
@@ -107,7 +108,7 @@ if(WIN32)
         utils/private_file.cpp
         utils/windows_security.cpp
     )
-    target_link_libraries(taxbroker_core PUBLIC advapi32)
+    target_link_libraries(taxbroker_core PUBLIC advapi32 shell32 ole32)
 endif()
 
 # Only include/ is public. The headers of the stages, parsers, writers and utilities are in src/
@@ -316,6 +317,7 @@ target_link_libraries(taxbroker_server_lib
 add_executable(taxbroker_server
     server/main.cpp
 )
+tbr_add_windows_manifest(taxbroker_server)
 
 target_link_libraries(taxbroker_server PRIVATE
     taxbroker_server_lib
@@ -349,6 +351,7 @@ target_link_libraries(taxbroker_cli
 add_executable(taxbroker
     cli/main.cpp
 )
+tbr_add_windows_manifest(taxbroker)
 
 target_link_libraries(taxbroker PRIVATE
     taxbroker_cli

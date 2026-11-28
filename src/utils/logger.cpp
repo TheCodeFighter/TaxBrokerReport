@@ -308,12 +308,15 @@ std::optional<std::filesystem::path> currentLogFilePath() {
         return std::nullopt;
     }
 
-    return std::filesystem::path{*file};
+    // Spdlog gives the narrow name it was opened with, which is UTF-8 (see makeLogFileSink).
+    return pathFromUtf8(*file);
 }
 
 spdlog::sink_ptr
 makeLogFileSink(const std::filesystem::path& aFile, std::size_t aMaxBytes, std::size_t aMaxFiles) {
-    return std::make_shared<spdlog::sinks::rotating_file_sink_mt>(aFile.string(),
+    // Spdlog opens a narrow name with the ANSI code page on Windows, so a non-ASCII folder works
+    // only because the programs carry a UTF-8 manifest.
+    return std::make_shared<spdlog::sinks::rotating_file_sink_mt>(utf8FromPath(aFile),
                                                                   aMaxBytes,
                                                                   aMaxFiles);
 }
