@@ -15,7 +15,9 @@
 #include <string>
 #include <system_error>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <sys/stat.h>
 #endif
 
@@ -90,54 +92,10 @@ ServerConfig configWithoutLaunchFile() {
     return config;
 }
 
-TEST(StateFolderTest, AbsoluteStateHomeIsUsed) {
-    const TempFolder temp("state_home");
-    const std::string stateHome = (temp.path() / "state").string();
-
-    EXPECT_EQ(stateFolder(envOf({{"XDG_STATE_HOME", stateHome}, {"HOME", "/home/someone"}})),
-              temp.path() / "state" / "taxbroker");
-}
-
-TEST(StateFolderTest, RelativeStateHomeIsIgnoredAndHomeIsUsed) {
-    const TempFolder temp("relative_state_home");
-
-    // XDG says a relative XDG_STATE_HOME is ignored.
-    EXPECT_EQ(
-        stateFolder(envOf({{"XDG_STATE_HOME", "relative/state"}, {"HOME", temp.path().string()}})),
-        temp.path() / ".local" / "state" / "taxbroker");
-}
-
-TEST(StateFolderTest, MissingHomeThrowsWithoutAValue) {
-    EXPECT_EQ(messageOfThrow([&]() { (void)stateFolder(envOf({})); }),
-              "cannot find the state folder: HOME is not an absolute path");
-}
-
-TEST(StateFolderTest, AbsoluteDataHomeIsUsed) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/data, /home/someone), which is not absolute on Windows";
-#else
-    EXPECT_EQ(dataFolder(envOf({{"XDG_DATA_HOME", "/data"}, {"HOME", "/home/someone"}})),
-              std::filesystem::path("/data/taxbroker"));
-#endif
-}
-
-TEST(StateFolderTest, RelativeDataHomeIsIgnoredAndHomeIsUsed) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/home/someone), which is not absolute on Windows";
-#else
-    // XDG says a relative XDG_DATA_HOME is ignored.
-    EXPECT_EQ(dataFolder(envOf({{"XDG_DATA_HOME", "relative/data"}, {"HOME", "/home/someone"}})),
-              std::filesystem::path("/home/someone/.local/share/taxbroker"));
-#endif
-}
-
-TEST(StateFolderTest, MissingHomeThrowsWithoutAValueForTheDataFolder) {
-    EXPECT_EQ(messageOfThrow([&]() { (void)dataFolder(envOf({})); }),
-              "cannot find the data folder: HOME is not an absolute path");
+TEST(StateFolderTest, MacosFolderIsUnderLibraryApplicationSupport) {
+    // The same parts on every platform: path equality compares part by part.
+    EXPECT_EQ(macosAppFolder("/Users/a"),
+              std::filesystem::path("/Users/a/Library/Application Support/TaxBrokerReport"));
 }
 
 TEST(StateFolderTest, LaunchFileFromTheConfigWins) {
@@ -149,40 +107,180 @@ TEST(StateFolderTest, LaunchFileFromTheConfigWins) {
         std::filesystem::path("/workspace/runtime/launch/launch.html"));
 }
 
+#if !defined(_WIN32)
+
+TEST(StateFolderTest, LinuxAbsoluteStateHomeIsUsed) {
+    const TempFolder temp("state_home");
+    const std::string stateHome = (temp.path() / "state").string();
+
+    EXPECT_EQ(linuxStateFolder(envOf({{"XDG_STATE_HOME", stateHome}, {"HOME", "/home/someone"}})),
+              temp.path() / "state" / "taxbroker");
+}
+
+TEST(StateFolderTest, LinuxRelativeStateHomeIsIgnoredAndHomeIsUsed) {
+    const TempFolder temp("relative_state_home");
+
+    // XDG says a relative XDG_STATE_HOME is ignored.
+    EXPECT_EQ(linuxStateFolder(
+                  envOf({{"XDG_STATE_HOME", "relative/state"}, {"HOME", temp.path().string()}})),
+              temp.path() / ".local" / "state" / "taxbroker");
+}
+
+TEST(StateFolderTest, LinuxMissingHomeThrowsWithoutAValue) {
+    EXPECT_EQ(messageOfThrow([&]() { (void)linuxStateFolder(envOf({})); }),
+              "cannot find the state folder: HOME is not an absolute path");
+}
+
+TEST(StateFolderTest, LinuxAbsoluteDataHomeIsUsed) {
+    EXPECT_EQ(linuxDataFolder(envOf({{"XDG_DATA_HOME", "/data"}, {"HOME", "/home/someone"}})),
+              std::filesystem::path("/data/taxbroker"));
+}
+
+TEST(StateFolderTest, LinuxRelativeDataHomeIsIgnoredAndHomeIsUsed) {
+    // XDG says a relative XDG_DATA_HOME is ignored.
+    EXPECT_EQ(
+        linuxDataFolder(envOf({{"XDG_DATA_HOME", "relative/data"}, {"HOME", "/home/someone"}})),
+        std::filesystem::path("/home/someone/.local/share/taxbroker"));
+}
+
+TEST(StateFolderTest, LinuxMissingHomeThrowsWithoutAValueForTheDataFolder) {
+    EXPECT_EQ(messageOfThrow([&]() { (void)linuxDataFolder(envOf({})); }),
+              "cannot find the data folder: HOME is not an absolute path");
+}
+
+#endif
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+
+TEST(StateFolderTest, LinuxStateFolderIsTheXdgFolder) {
+    EXPECT_EQ(stateFolder(envOf({{"HOME", "/home/a"}, {"XDG_STATE_HOME", "/s"}})),
+              std::filesystem::path("/s/taxbroker"));
+}
+
+TEST(StateFolderTest, LinuxDataFolderIsTheXdgFolder) {
+    EXPECT_EQ(dataFolder(envOf({{"HOME", "/home/a"}, {"XDG_DATA_HOME", "/d"}})),
+              std::filesystem::path("/d/taxbroker"));
+}
+
+TEST(StateFolderTest, LinuxMissingHomeThrowsForTheStateAndTheDataFolder) {
+    EXPECT_EQ(messageOfThrow([&]() { (void)stateFolder(envOf({})); }),
+              "cannot find the state folder: HOME is not an absolute path");
+    EXPECT_EQ(messageOfThrow([&]() { (void)dataFolder(envOf({})); }),
+              "cannot find the data folder: HOME is not an absolute path");
+}
+
 TEST(StateFolderTest, LaunchFileIsInTheRuntimeFolderWhenThereIsOne) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/run/user/1000), which is not absolute on Windows";
-#else
     EXPECT_EQ(launchFilePath(configWithoutLaunchFile(),
                              envOf({{"XDG_RUNTIME_DIR", "/run/user/1000"}, {"HOME", "/home/a"}})),
               std::filesystem::path("/run/user/1000/taxbroker/launch.html"));
-#endif
 }
 
 TEST(StateFolderTest, LaunchFileIsInTheStateFolderWithoutARuntimeFolder) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/home/a), which is not absolute on Windows";
-#else
     EXPECT_EQ(launchFilePath(configWithoutLaunchFile(), envOf({{"HOME", "/home/a"}})),
               std::filesystem::path("/home/a/.local/state/taxbroker/launch.html"));
-#endif
 }
 
 TEST(StateFolderTest, RelativeRuntimeFolderIsIgnored) {
-#if defined(_WIN32)
-    GTEST_SKIP()
-        << "Not built yet: the Windows state folder is not built yet: the test names a Linux path "
-           "(/home/a), which is not absolute on Windows";
-#else
     EXPECT_EQ(launchFilePath(configWithoutLaunchFile(),
                              envOf({{"XDG_RUNTIME_DIR", "run"}, {"HOME", "/home/a"}})),
               std::filesystem::path("/home/a/.local/state/taxbroker/launch.html"));
-#endif
 }
+
+TEST(StateFolderTest, LinuxLogLocationTextIsTheXdgFolderUnderHome) {
+    EXPECT_EQ(logLocationText(envOf({{"HOME", "/home/a"}})),
+              "~/.local/state/taxbroker/taxbroker.log");
+}
+
+TEST(StateFolderTest, LinuxLogLocationTextFollowsAStateHomeUnderHome) {
+    EXPECT_EQ(logLocationText(envOf({{"HOME", "/home/a"}, {"XDG_STATE_HOME", "/home/a/st"}})),
+              "~/st/taxbroker/taxbroker.log");
+}
+
+TEST(StateFolderTest, LinuxLogLocationTextIsEmptyOutsideHome) {
+    EXPECT_EQ(logLocationText(envOf({{"HOME", "/home/a"}, {"XDG_STATE_HOME", "/var/st"}})), "");
+}
+
+TEST(StateFolderTest, LinuxLogLocationTextIsEmptyWithoutHome) {
+    EXPECT_EQ(logLocationText(envOf({})), "");
+}
+
+#endif
+
+#if defined(__APPLE__)
+
+TEST(StateFolderTest, MacosStateFolderIsUnderHomeAndIgnoresXdg) {
+    EXPECT_EQ(stateFolder(envOf({{"HOME", "/Users/a"}, {"XDG_STATE_HOME", "/s"}})),
+              std::filesystem::path("/Users/a/Library/Application Support/TaxBrokerReport"));
+}
+
+TEST(StateFolderTest, MacosMissingHomeThrowsWithoutAValue) {
+    EXPECT_EQ(messageOfThrow([&]() { (void)stateFolder(envOf({})); }),
+              "cannot find the state folder: HOME is not an absolute path");
+}
+
+TEST(StateFolderTest, MacosDataFolderIsTheStateFolder) {
+    EXPECT_EQ(dataFolder(envOf({{"HOME", "/Users/a"}})),
+              std::filesystem::path("/Users/a/Library/Application Support/TaxBrokerReport"));
+}
+
+TEST(StateFolderTest, MacosLaunchFileIsInTheStateFolderAndIgnoresTheRuntimeFolder) {
+    EXPECT_EQ(
+        launchFilePath(configWithoutLaunchFile(),
+                       envOf({{"HOME", "/Users/a"}, {"XDG_RUNTIME_DIR", "/r"}})),
+        std::filesystem::path("/Users/a/Library/Application Support/TaxBrokerReport/launch.html"));
+}
+
+TEST(StateFolderTest, MacosLogLocationText) {
+    EXPECT_EQ(logLocationText(envOf({})),
+              "~/Library/Application Support/TaxBrokerReport/taxbroker.log");
+}
+
+#endif
+
+#if defined(_WIN32)
+
+TEST(StateFolderTest, WindowsFolderIsUnderTheLocalApplicationDataFolder) {
+    EXPECT_EQ(windowsAppFolder(L"C:\\Users\\a\\AppData\\Local").native(),
+              L"C:\\Users\\a\\AppData\\Local\\TaxBrokerReport");
+}
+
+TEST(StateFolderTest, WindowsStateFolderIsTheKnownFolderAndNeedsNoHome) {
+    const std::filesystem::path folder = stateFolder(envOf({}));
+
+    // The runner sets LOCALAPPDATA. A second SHGetKnownFolderPath call would be the same API as
+    // the code, so the variable is the independent check.
+    const std::optional<std::string> localAppData = readEnvironment("LOCALAPPDATA");
+    ASSERT_TRUE(localAppData.has_value());
+
+    EXPECT_TRUE(folder.is_absolute());
+    EXPECT_EQ(folder.filename(), std::filesystem::path(L"TaxBrokerReport"));
+    EXPECT_EQ(folder.parent_path(), pathFromUtf8(*localAppData));
+}
+
+TEST(StateFolderTest, WindowsStateFolderUsesNeitherXdgNorTheVariable) {
+    EXPECT_EQ(stateFolder(envOf({{"XDG_STATE_HOME", "C:\\x"}, {"LOCALAPPDATA", "C:\\y"}})),
+              stateFolder(envOf({})));
+}
+
+TEST(StateFolderTest, WindowsDataFolderIsTheStateFolder) {
+    EXPECT_EQ(dataFolder(envOf({})), stateFolder(envOf({})));
+}
+
+TEST(StateFolderTest, WindowsLaunchFileIsInTheStateFolderAndIgnoresTheRuntimeFolder) {
+    EXPECT_EQ(launchFilePath(configWithoutLaunchFile(), envOf({{"XDG_RUNTIME_DIR", "C:\\r"}})),
+              stateFolder(envOf({})) / "launch.html");
+}
+
+TEST(StateFolderTest, WindowsLogLocationText) {
+    EXPECT_EQ(logLocationText(envOf({})), "%LOCALAPPDATA%\\TaxBrokerReport\\taxbroker.log");
+}
+
+TEST(StateFolderTest, WindowsProgramsRunWithTheUtf8CodePage) {
+    // The manifest is linked into the test program.
+    EXPECT_EQ(::GetACP(), 65001U);
+}
+
+#endif
 
 TEST(StateFolderTest, NewPrivateFolderIsMadeWithItsParents) {
     const TempFolder temp("new_folder");
@@ -309,10 +407,29 @@ TEST(EnvironmentTest, APathFromUtf8KeepsTheLetter) {
     EXPECT_TRUE(pathFromUtf8("/tmp/\xC4\x8D").u8string() == u8"/tmp/\u010D");
 }
 
+TEST(EnvironmentTest, APathNameIsGivenAsUtf8) {
+    // The file name "davčni.csv": the letter č is the two bytes C4 8D.
+    EXPECT_EQ(utf8FromPath(pathFromUtf8("C:/data/dav\xC4\x8Dni.csv").filename()),
+              "dav\xC4\x8Dni.csv");
+}
+
+TEST(EnvironmentTest, AFullWidthQuoteInANameKeepsItsBytes) {
+    // U+FF02 (EF BC 82) is a quote the ANSI code page would turn into a plain quote.
+    EXPECT_EQ(utf8FromPath(pathFromUtf8("a\xEF\xBC\x82"
+                                        "b.csv")),
+              "a\xEF\xBC\x82"
+              "b.csv");
+}
+
 #if defined(_WIN32)
 
 TEST(EnvironmentTest, APathFromUtf8IsWideOnWindows) {
     EXPECT_EQ(pathFromUtf8("C:\\\xC4\x8D").native(), L"C:\\\u010D");
+}
+
+TEST(EnvironmentTest, AWideNameIsGivenAsUtf8OnWindows) {
+    EXPECT_EQ(utf8FromPath(std::filesystem::path(L"C:\\dav\u010Dni.csv").filename()),
+              "dav\xC4\x8Dni.csv");
 }
 
 #endif

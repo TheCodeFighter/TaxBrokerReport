@@ -1,3 +1,5 @@
+#include "../support/windows_junction.hpp"
+
 #include "cli/decision_prompts.hpp"
 #include "cli/report_command.hpp"
 
@@ -725,6 +727,87 @@ TEST(ReportCommandTest, FirstMissingCsvIsNamed) {
                   std::string{kUsageHint});
     EXPECT_FALSE(std::filesystem::exists(folder.outputDirectory()));
 }
+
+TEST(ReportCommandTest, AMissingCsvWithANonAsciiNameIsNamedInUtf8) {
+    const TemporaryFolder folder;
+    const auto taxpayer = folder.writeText("taxpayer.json", kTaxpayer);
+
+    // "davčni.csv": the letter č is the two bytes C4 8D; the name comes back byte for byte.
+    const auto result = run({"report",
+                             "--year",
+                             "2024",
+                             "--taxpayer",
+                             taxpayer,
+                             "--out",
+                             folder.outputDirectory(),
+                             "--trade-republic",
+                             "dav\xC4\x8Dni.csv"});
+
+    EXPECT_EQ(result.mExitCode, kExitFailure);
+    EXPECT_EQ(result.mErr,
+              "taxbroker: The CSV file dav\xC4\x8Dni.csv does not exist or is not a file.\n" +
+                  std::string{kUsageHint});
+}
+
+TEST(ReportCommandTest, ASymbolicLinkToAFolderIsNotAFile) {
+    const TemporaryFolder folder;
+    const auto taxpayer = folder.writeText("taxpayer.json", kTaxpayer);
+    const std::filesystem::path target = folder.path("exports");
+    std::filesystem::create_directories(target);
+
+    std::error_code error;
+    std::filesystem::create_directory_symlink(target, folder.path("exports_link"), error);
+
+    if (error)
+    {
+        GTEST_SKIP() << "the runner may not make symbolic links (needs the right to make links)";
+    }
+
+    const auto result = run({"report",
+                             "--year",
+                             "2024",
+                             "--taxpayer",
+                             taxpayer,
+                             "--out",
+                             folder.outputDirectory(),
+                             "--trade-republic",
+                             folder.path("exports_link")});
+
+    EXPECT_EQ(result.mExitCode, kExitFailure);
+    EXPECT_EQ(result.mErr,
+              "taxbroker: The CSV file exports_link does not exist or is not a file.\n" +
+                  std::string{kUsageHint});
+}
+
+#if defined(_WIN32)
+
+TEST(ReportCommandTest, AJunctionToAFolderIsNotAFile) {
+    const TemporaryFolder folder;
+    const auto taxpayer = folder.writeText("taxpayer.json", kTaxpayer);
+    const std::filesystem::path target = folder.path("exports");
+    std::filesystem::create_directories(target);
+
+    // A junction needs no right, so this test is never skipped.
+    ASSERT_TRUE(test::makeJunction(folder.path("exports_junction"), target));
+
+    const auto result = run({"report",
+                             "--year",
+                             "2024",
+                             "--taxpayer",
+                             taxpayer,
+                             "--out",
+                             folder.outputDirectory(),
+                             "--trade-republic",
+                             folder.path("exports_junction")});
+
+    // The junction is removed by the folder's own remove_all in the destructor.
+    EXPECT_EQ(result.mExitCode, kExitFailure);
+    EXPECT_EQ(result.mErr,
+              "taxbroker: The CSV file exports_junction does not exist or is not a file.\n" +
+                  std::string{kUsageHint});
+}
+
+#endif
 
 TEST(ReportCommandTest, ACsvFileThatCannotBeReadIsNamedAndFailsTheRun) {
     const TemporaryFolder folder;
