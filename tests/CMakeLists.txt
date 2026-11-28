@@ -21,6 +21,17 @@ if(NOT LibXml2_FOUND)
                     "See CONTRIBUTING.md to install it.")
 endif()
 
+# Every test target force-includes the date printer for GoogleTest, so a failed comparison of a
+# `Date` does not print through `std::format` (not available before macOS 13.3, see the header).
+set(TBR_CHRONO_PRINTERS ${CMAKE_CURRENT_SOURCE_DIR}/support/chrono_printers.hpp)
+function(tbr_force_include_chrono_printers aTarget)
+    if(MSVC)
+        target_compile_options(${aTarget} PRIVATE "/FI${TBR_CHRONO_PRINTERS}")
+    else()
+        target_compile_options(${aTarget} PRIVATE -include "${TBR_CHRONO_PRINTERS}")
+    endif()
+endfunction()
+
 # Unit Tests
 add_executable(taxbroker_unit_tests
     support/large_allocation_hook.cpp
@@ -29,6 +40,7 @@ add_executable(taxbroker_unit_tests
     unit/application_result_json_test.cpp
     unit/application_result_test.cpp
     unit/application_summaries_test.cpp
+    unit/chrono_printers_test.cpp
     unit/failure_resolution_stage_test.cpp
     unit/fee_summary_test.cpp
     unit/http_server_bind_test.cpp
@@ -122,6 +134,8 @@ add_executable(taxbroker_unit_tests
     unit/tax_number_test.cpp
 )
 
+tbr_force_include_chrono_printers(taxbroker_unit_tests)
+
 target_include_directories(taxbroker_unit_tests PRIVATE 
     ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/src
@@ -190,6 +204,8 @@ add_executable(taxbroker_integration_tests
     integration/statement_merger_integration_test.cpp
     integration/support_report_integration_test.cpp
 )
+
+tbr_force_include_chrono_printers(taxbroker_integration_tests)
 
 target_include_directories(taxbroker_integration_tests PRIVATE 
     ${CMAKE_SOURCE_DIR}/include
