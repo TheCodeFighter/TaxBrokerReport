@@ -4,7 +4,7 @@ import type { ApiClient } from "../api/client";
 import { SessionEndedError } from "../api/client";
 import { loadLogFile } from "../api/log_file";
 import { LOG_LEVELS, type LogLevel } from "../api/log_level";
-import { saveFile } from "../api/saved_file";
+import { saveFile, saveNoteKey } from "../api/saved_file";
 import type { Language, UiTextKey } from "../i18n/ui_texts";
 import { uiText } from "../i18n/ui_texts";
 
@@ -29,16 +29,18 @@ const levelTexts: Record<LogLevel, UiTextKey> = {
 function LogFileButton({ language, apiFetch }: Pick<Props, "language" | "apiFetch">) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<UiTextKey | undefined>(undefined);
+  const [note, setNote] = useState<UiTextKey | undefined>(undefined);
 
   const save = async () => {
     setBusy(true);
     setProblem(undefined);
+    setNote(undefined);
 
     try {
       const answer = await loadLogFile(apiFetch);
 
       if ("file" in answer) {
-        saveFile(answer.file);
+        setNote(saveNoteKey(await saveFile(answer.file)));
       } else {
         setProblem(answer.problem === "no_log" ? "logFileNone" : "runErrorUnexpected");
       }
@@ -57,6 +59,7 @@ function LogFileButton({ language, apiFetch }: Pick<Props, "language" | "apiFetc
       <button type="button" class="button" disabled={busy} onClick={() => void save()}>
         {uiText(language, "logFileSave")}
       </button>
+      <div role="status">{note === undefined ? null : <p class="hint">{uiText(language, note)}</p>}</div>
       <div role="alert">{problem === undefined ? null : <p class="error">{uiText(language, problem)}</p>}</div>
     </div>
   );

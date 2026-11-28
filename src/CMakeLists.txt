@@ -248,6 +248,7 @@ endif()
 # The local HTTP server: options, folders, browser launch, routes and the Beast server. It reaches
 # the backend only through the public headers (the service); the logger comes with the service.
 add_library(taxbroker_server_lib STATIC
+    server/app_window.cpp
     server/browser_open.cpp
     server/http_message.cpp
     server/http_server.cpp
@@ -265,9 +266,17 @@ add_library(taxbroker_server_lib STATIC
     server/static_files.cpp
 )
 
-# Windows only: the console close handler (its header is empty elsewhere).
+# Windows only: the console close handler (its header is empty elsewhere), and the shell library
+# that finds the default browser.
 if(WIN32)
     target_sources(taxbroker_server_lib PRIVATE server/console_close.cpp)
+    target_link_libraries(taxbroker_server_lib PUBLIC shlwapi)
+endif()
+
+# macOS only: the default browser comes from Launch Services.
+if(APPLE)
+    target_link_libraries(taxbroker_server_lib PUBLIC "-framework CoreFoundation"
+                          "-framework CoreServices")
 endif()
 
 # The files of the built frontend (frontend/, scripts/frontend.sh) are embedded in the server, so
@@ -393,6 +402,16 @@ target_link_libraries(taxbroker_public_header_check PRIVATE
 # uses musl, so a dynamic binary would not run on other Linux systems, and a static one runs on any
 # x86-64 Linux. The development, coverage and test builds stay dynamic.
 option(TAXBROKER_STATIC "Link taxbroker and taxbroker_server fully static" OFF)
+
+# The native start opens the app in a browser app window (own profile, no tabs). OFF builds the
+# simple version that opens the default browser tab only.
+option(TAXBROKER_APP_WINDOW "Open the app in a browser app window; OFF opens a browser tab" ON)
+
+if(TAXBROKER_APP_WINDOW)
+    target_compile_definitions(taxbroker_server PRIVATE TAXBROKER_APP_WINDOW=1)
+else()
+    target_compile_definitions(taxbroker_server PRIVATE TAXBROKER_APP_WINDOW=0)
+endif()
 
 if(TAXBROKER_STATIC)
     target_link_options(taxbroker PRIVATE -static)

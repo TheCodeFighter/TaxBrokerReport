@@ -281,6 +281,11 @@ export const uiTexts = {
     sl: "Datoteka še ni oddana: uvozite jo v eDavke, preverite vrednosti in napoved oddajte tam.",
     en: "This file is not filed yet: import it in eDavki, check the values and file the return there.",
   },
+  fileSavedPicked: { sl: "Datoteka je shranjena.", en: "The file is saved." },
+  fileSavedDownloads: {
+    sl: "Datoteka je shranjena v mapi za prenose brskalnika (običajno Prenosi).",
+    en: "The file is saved in the browser's download folder (usually Downloads).",
+  },
   reportSaveStale: {
     sl: "Rezultat se je medtem spremenil. Ponovno ustvarite poročila.",
     en: "The result changed in the meantime. Create the reports again.",

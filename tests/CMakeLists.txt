@@ -90,6 +90,7 @@ add_executable(taxbroker_unit_tests
     unit/input_file_test.cpp
     unit/official_rate_selection_test.cpp
     unit/quantity_reconciliation_test.cpp
+    unit/app_window_test.cpp
     unit/browser_open_test.cpp
     unit/launch_file_test.cpp
     unit/logger_settings_test.cpp

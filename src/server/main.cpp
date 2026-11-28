@@ -1,7 +1,9 @@
+#include "app_window.hpp"
 #include "browser_open.hpp"
 #include "console_close.hpp"
 #include "server.hpp"
 #include "server_config.hpp"
+#include "state_folder.hpp"
 
 #include "taxbroker/build_info.hpp"
 #include "taxbroker/input_file.hpp"
@@ -71,6 +73,21 @@ int main(int aArgc, char** aArgv) {
 
     try
     {
+#if TAXBROKER_APP_WINDOW
+        // An app window of a Chromium browser with a private profile; else the default browser
+        // tab. Without a state folder (a bad HOME) the tab stays, and the server starts as before.
+        try
+        {
+            hooks.mOpener = taxbroker::makeAppWindowOpener(
+                taxbroker::systemEnvironment(),
+                taxbroker::stateFolder(taxbroker::systemEnvironment()) / "browser",
+                taxbroker::openInBrowser);
+        } catch (const std::exception&)
+        {
+            // The text may name a folder of the user: it is not logged.
+        }
+#endif
+
         exitCode =
             taxbroker::StartServer(taxbroker::systemEnvironment(), std::cout, std::cerr, hooks);
     } catch (const std::exception&)
