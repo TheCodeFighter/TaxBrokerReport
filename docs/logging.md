@@ -82,13 +82,16 @@ spdlog::flush_every(std::chrono::seconds(1));
 
 ### File logging
 
-The log file is `taxbroker.log` in the per-user state folder: `$XDG_STATE_HOME/taxbroker/` when
-`XDG_STATE_HOME` is an absolute path, else `~/.local/state/taxbroker/`. The folder is created with
-mode `0700`. The file rotates at 5 MiB and the last 3 rotated files are kept
-(`taxbroker.1.log` is the newest of them). `TBR_LOG_FILE` replaces the file (Docker uses
-`/var/log/taxbroker/taxbroker.log`). Without `TBR_LOG_FILE` and without an absolute `HOME` there is
-no file sink: the program goes on, and a warning says so. A file that cannot be opened also does
-not stop the program; the warning names no path.
+The log file is `taxbroker.log` in the per-user state folder. Linux: `$XDG_STATE_HOME/taxbroker/`
+when `XDG_STATE_HOME` is an absolute path, else `~/.local/state/taxbroker/`. macOS:
+`~/Library/Application Support/TaxBrokerReport/` (`XDG_*` is ignored). Windows:
+`%LOCALAPPDATA%\TaxBrokerReport\` (the known folder from the system, not an environment variable).
+The folder is created with mode `0700` (on Windows with an access list for the user only). The
+file rotates at 5 MiB and the last 3 rotated files are kept (`taxbroker.1.log` is the newest of
+them). `TBR_LOG_FILE` replaces the file (Docker uses `/var/log/taxbroker/taxbroker.log`). On Linux
+and macOS, without `TBR_LOG_FILE` and without an absolute `HOME` there is no file sink: the
+program goes on, and a warning says so. A file that cannot be opened also does not stop the
+program; the warning names no path.
 
 Tokens, the launch file path and the `Cookie` header are never logged.
 

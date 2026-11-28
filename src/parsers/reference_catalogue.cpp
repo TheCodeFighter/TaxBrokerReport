@@ -1,6 +1,7 @@
 #include "parsers/reference_catalogue.hpp"
 
 #include "taxbroker/country_codes.hpp"
+#include "taxbroker/environment.hpp"
 #include "utils/csv_text_reader.hpp"
 #include "utils/date_utils.hpp"
 
@@ -844,10 +845,11 @@ ReferenceDataLoad loadReferenceData(const std::vector<std::filesystem::path>& aF
                                     const std::size_t aMaxFileBytes) {
     std::vector<std::string> names(aFiles.size());
 
-    std::transform(aFiles.begin(),
-                   aFiles.end(),
-                   names.begin(),
-                   [](const std::filesystem::path& aPath) { return aPath.filename().string(); });
+    std::transform(
+        aFiles.begin(),
+        aFiles.end(),
+        names.begin(),
+        [](const std::filesystem::path& aPath) { return utf8FromPath(aPath.filename()); });
 
     return loadReferenceFiles(
         names,

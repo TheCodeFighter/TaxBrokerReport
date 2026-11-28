@@ -5,7 +5,7 @@
 
 namespace taxbroker {
 
-std::filesystem::path dataFolder(const EnvLookup& aEnv) {
+std::filesystem::path linuxDataFolder(const EnvLookup& aEnv) {
     // The XDG rule: a relative XDG_DATA_HOME is ignored.
     const std::optional<std::filesystem::path> dataHome =
         absoluteEnvironmentPath(aEnv, "XDG_DATA_HOME");
@@ -25,12 +25,21 @@ std::filesystem::path dataFolder(const EnvLookup& aEnv) {
     return *home / ".local" / "share" / "taxbroker";
 }
 
+std::filesystem::path dataFolder(const EnvLookup& aEnv) {
+#if defined(_WIN32) || defined(__APPLE__)
+    return stateFolder(aEnv);
+#else
+    return linuxDataFolder(aEnv);
+#endif
+}
+
 std::filesystem::path launchFilePath(const ServerConfig& aConfig, const EnvLookup& aEnv) {
     if (aConfig.mLaunchFile.has_value())
     {
         return *aConfig.mLaunchFile;
     }
 
+#if !defined(_WIN32) && !defined(__APPLE__)
     const std::optional<std::filesystem::path> runtimeDir =
         absoluteEnvironmentPath(aEnv, "XDG_RUNTIME_DIR");
 
@@ -38,6 +47,7 @@ std::filesystem::path launchFilePath(const ServerConfig& aConfig, const EnvLooku
     {
         return *runtimeDir / "taxbroker" / "launch.html";
     }
+#endif
 
     return stateFolder(aEnv) / "launch.html";
 }

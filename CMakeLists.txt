@@ -27,6 +27,15 @@ if(WIN32)
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
 endif()
 
+# The application manifest of Windows (UTF-8 code page, long paths): MSVC merges a `.manifest`
+# source into the program. Every program, also the test programs, gets it, so the tests run with
+# the code page that ships. Nothing on the other platforms.
+function(tbr_add_windows_manifest aTarget)
+    if(MSVC)
+        target_sources(${aTarget} PRIVATE ${CMAKE_SOURCE_DIR}/resources/windows/taxbroker.manifest)
+    endif()
+endfunction()
+
 # Option to build legacy QT GUI
 option(BUILD_LEGACY_GUI "Build the legacy Qt-based GUI codebase" OFF)
 option(BUILD_DEBUG_TOOLS "Build local debugging tools" OFF)

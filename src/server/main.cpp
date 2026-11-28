@@ -6,13 +6,26 @@
 #include "taxbroker/input_file.hpp"
 #include "taxbroker/logging.hpp"
 
+#include "taxbroker/console_code_page.hpp"
+
 #include <spdlog/spdlog.h>
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+#include <exception>
 #include <iostream>
 #include <string>
 #include <vector>
 
 int main(int aArgc, char** aArgv) {
+#if defined(_WIN32)
+    // Only the system folder for DLLs loaded while the program runs; a failure is ignored (the
+    // link flag still covers the imported DLLs).
+    ::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+#endif
+
     const std::vector<std::string> arguments(aArgv + 1, aArgv + aArgc);
 
     // Before the logger: the version starts nothing (no log file, no server, no launch file).
@@ -36,8 +49,25 @@ int main(int aArgc, char** aArgv) {
     hooks.mIdleLimit = taxbroker::kIdleLimit;
     hooks.mClosedPageLimit = taxbroker::kClosedPageLimit;
 
-    const int exitCode =
-        taxbroker::StartServer(taxbroker::systemEnvironment(), std::cout, std::cerr, hooks);
+    // UTF-8 in the console for the run; the server reads no console input.
+    const taxbroker::ConsoleCodePage console(taxbroker::ConsoleCodePage::Streams::OutputOnly);
+
+    int exitCode = 1;
+
+    try
+    {
+        exitCode =
+            taxbroker::StartServer(taxbroker::systemEnvironment(), std::cout, std::cerr, hooks);
+    } catch (const std::exception&)
+    {
+        // The text of the exception is not printed or logged: it may name a file of the user.
+        LOG_ERROR("an unexpected exception stopped the server");
+        std::cerr << "taxbroker_server: an unexpected error stopped the program.\n";
+    } catch (...)
+    {
+        LOG_ERROR("an unexpected error stopped the server");
+        std::cerr << "taxbroker_server: an unexpected error stopped the program.\n";
+    }
 
     // Called just one time!
     spdlog::shutdown();

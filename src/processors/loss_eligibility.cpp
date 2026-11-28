@@ -741,6 +741,8 @@ void resolveOpenSales(LossEligibilityIsin& aIsin,
                 }
                 else
                 {
+                    static_assert(std::is_same_v<Answer, CancelAnswer>);
+
                     sale.mState = LossSaleState::Cancelled;
                     aResult.mDiagnostics.push_back(
                         lossDiagnostic(MessageKey::LossEligibilityUnresolvedCancelled,

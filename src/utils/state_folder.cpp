@@ -9,6 +9,8 @@
 #include "windows_security.hpp"
 
 #include <aclapi.h>
+#include <knownfolders.h>
+#include <shlobj.h>
 #endif
 
 namespace taxbroker {
@@ -37,7 +39,7 @@ std::optional<std::filesystem::path> absoluteEnvironmentPath(const EnvLookup& aE
     return path;
 }
 
-std::filesystem::path stateFolder(const EnvLookup& aEnv) {
+std::filesystem::path linuxStateFolder(const EnvLookup& aEnv) {
     // The XDG rule: a relative XDG_STATE_HOME is ignored.
     const auto stateHome = absoluteEnvironmentPath(aEnv, "XDG_STATE_HOME");
 
@@ -54,6 +56,117 @@ std::filesystem::path stateFolder(const EnvLookup& aEnv) {
     }
 
     return *home / ".local" / "state" / "taxbroker";
+}
+
+std::filesystem::path macosAppFolder(const std::filesystem::path& aHome) {
+    return aHome / "Library" / "Application Support" / "TaxBrokerReport";
+}
+
+std::filesystem::path windowsAppFolder(const std::filesystem::path& aLocalAppData) {
+    return aLocalAppData / "TaxBrokerReport";
+}
+
+#if defined(_WIN32)
+
+namespace {
+
+/// The local application data folder from the system, never from an environment variable (a
+/// parent process can set one). Throws when the system does not give an absolute folder.
+std::filesystem::path localAppDataFolder() {
+    PWSTR text = nullptr;
+    const HRESULT result =
+        ::SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &text);
+
+    // The text is freed also when the call failed (it is nullptr then, which is allowed).
+    std::filesystem::path folder;
+
+    if (SUCCEEDED(result) && text != nullptr)
+    {
+        folder = std::filesystem::path(text);
+    }
+
+    ::CoTaskMemFree(text);
+
+    if (!folder.is_absolute())
+    {
+        throw std::runtime_error(
+            "cannot find the state folder: the local application data folder is unknown");
+    }
+
+    return folder;
+}
+
+} // namespace
+
+std::filesystem::path stateFolder(const EnvLookup&) {
+    return windowsAppFolder(localAppDataFolder());
+}
+
+#elif defined(__APPLE__)
+
+std::filesystem::path stateFolder(const EnvLookup& aEnv) {
+    const auto home = absoluteEnvironmentPath(aEnv, "HOME");
+
+    if (!home.has_value())
+    {
+        throw std::runtime_error("cannot find the state folder: HOME is not an absolute path");
+    }
+
+    return macosAppFolder(*home);
+}
+
+#else
+
+std::filesystem::path stateFolder(const EnvLookup& aEnv) {
+    return linuxStateFolder(aEnv);
+}
+
+#endif
+
+std::optional<std::string> homeRelativeText(const std::filesystem::path& aFile,
+                                            const EnvLookup& aEnv) {
+    const std::optional<std::string> home = aEnv("HOME");
+
+    // A home folder of "/" (a container user without a home) would make "~" mean the whole disk.
+    const std::filesystem::path homePath =
+        home.has_value() ? pathFromUtf8(*home) : std::filesystem::path{};
+
+    if (!home.has_value() || !homePath.is_absolute() || homePath == homePath.root_path())
+    {
+        return std::nullopt;
+    }
+
+    const std::filesystem::path relative = aFile.lexically_relative(homePath);
+
+    if (relative.empty() || *relative.begin() == "..")
+    {
+        return std::nullopt;
+    }
+
+    // The UTF-8 form: generic_string() throws on Windows for a letter outside the ANSI code page.
+    const std::u8string text = relative.generic_u8string();
+
+    return "~/" + std::string(reinterpret_cast<const char*>(text.data()), text.size());
+}
+
+std::string logLocationText(const EnvLookup& aEnv) {
+#if defined(_WIN32)
+    static_cast<void>(aEnv);
+
+    return "%LOCALAPPDATA%\\TaxBrokerReport\\taxbroker.log";
+#elif defined(__APPLE__)
+    static_cast<void>(aEnv);
+
+    return "~/Library/Application Support/TaxBrokerReport/taxbroker.log";
+#else
+    std::filesystem::path folder;
+
+    try
+    { folder = linuxStateFolder(aEnv); } catch (const std::runtime_error&)
+    { return {}; }
+
+    return homeRelativeText(folder / "taxbroker.log", aEnv).value_or(std::string{});
+#endif
 }
 
 #if defined(_WIN32)

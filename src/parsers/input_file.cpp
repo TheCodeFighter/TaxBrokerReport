@@ -1,6 +1,7 @@
 #include "taxbroker/input_file.hpp"
 
 #include "taxbroker/diagnostic_messages.hpp"
+#include "taxbroker/environment.hpp"
 #include "taxbroker/logging.hpp"
 
 #include <fstream>
@@ -41,7 +42,7 @@ std::variant<InputFile, InputFileFault> readInputFile(const std::filesystem::pat
 
     try
     {
-        InputFile file{.mName = aPath.filename().string(), .mContent = {}};
+        InputFile file{.mName = utf8FromPath(aPath.filename()), .mContent = {}};
 
         file.mContent.resize(static_cast<std::size_t>(size));
         input.read(file.mContent.data(), static_cast<std::streamsize>(size));

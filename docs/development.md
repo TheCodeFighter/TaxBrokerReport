@@ -404,18 +404,16 @@ AppleClang on arm64) and are raised by hand: a `latest` label moves to a new ima
 ### Tests that are skipped natively
 
 A test that checks Linux-only behaviour is skipped with a reason that starts with
-`Not built yet:` (the Windows and macOS folders, browser opening and the rest of that work).
-`grep -rn 'GTEST_SKIP() << "Not built yet:' tests` lists them. A mode or link check is never
+`Not built yet:` (browser opening and the rest of that work). The per-platform folders are built
+and tested on every platform. `grep -rn '"Not built yet:' tests` lists them. A mode or link check is never
 skipped: on Windows the same rules are checked on the access list, the owner, symbolic links and
 junctions (`tests/unit/windows_private_file_test.cpp`).
 
 | Test | Where | Reason |
 | --- | --- | --- |
-| `LoggerFileTest` (three state-home tests) | Windows | the Windows state folder is not built yet: Linux `/h` paths are not absolute |
-| `StateFolderTest` (data home and launch file path tests) | Windows | the Windows state and data folders are not built yet |
-| `ProfileStoreTest` (two location tests) | Windows | the Windows data folder is not built yet |
 | `BrowserOpenTest.StartsXdgOpenWithTheFileAsItsOnlyArgument` | Windows, macOS | the browser opens with `xdg-open` on Linux only |
 | `StateFolderTest.FolderWhoseModeCannotBeChangedIsRefused...` | Windows, macOS | the test needs procfs, which exists on Linux only |
+| `ReportCommandTest` (three "file that cannot be read" tests) | Windows | a file mode of none does not stop the owner from reading on Windows, so the test cannot make an unreadable file |
 | `WindowsPrivateFileTest` symbolic link tests, `WindowsPrivateFolderTest` owner tests | Windows | only when the runner may not make a symbolic link or set another owner |
 
 The POSIX mode and symbolic link tests of the profile store, the launch file and the state folder
@@ -424,6 +422,24 @@ are in `tests/unit/windows_private_file_test.cpp`.
 
 The out-of-memory tests run natively with `TBR_REQUIRE_ALLOCATION_HOOK=1`; a platform whose
 allocation hook cannot work gets a listed `Not built yet:` skip instead of a silent one.
+
+### Folders, file names and the Windows manifest
+
+- **Folders:** Linux uses the XDG folders, macOS `~/Library/Application Support/TaxBrokerReport/`
+  (from `HOME`), Windows `%LOCALAPPDATA%\TaxBrokerReport\` from `SHGetKnownFolderPath`. The tests of
+  the Linux XDG rules run on Linux (and the POSIX ones on macOS), and each platform has its own
+  tests with literal paths. On Windows no test writes through the real known folder: a test writes
+  to an explicit file (`TBR_LOG_FILE`, `ProfileStore(file, location)`, `ServerConfig::mLaunchFile`)
+  and the folder choice is tested by comparing paths. On macOS a test that writes uses a temporary
+  `HOME`.
+- **UTF-8:** `resources/windows/taxbroker.manifest` (the active code page UTF-8 and long paths) is
+  linked into `taxbroker`, `taxbroker_server` and both test programs, so `argv`, `path::string()` and
+  spdlog's file names are UTF-8 on Windows 10 version 1903 or newer. `utf8FromPath` and
+  `pathFromUtf8` give the same bytes on every platform for file names. The Windows job checks that
+  the shipped programs carry the manifest.
+- **Console:** the command line switches the console to UTF-8 for the run and puts the old code
+  pages back at the end (`ConsoleCodePage`). A Ctrl+C during a question ends the program without
+  the restore, and the console stays in UTF-8.
 
 ### Known limits on Windows
 

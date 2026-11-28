@@ -26,33 +26,20 @@ namespace {
 
 constexpr std::string_view kFileName = "profile.json";
 
-/// The file path as `~/...` when it is under `HOME`, else nothing (also for a `HOME` of `/`).
-std::optional<std::string> locationText(const std::filesystem::path& aFile, const EnvLookup& aEnv) {
-    const std::optional<std::string> home = aEnv("HOME");
-
-    // A home folder of "/" (a container user without a home) would make "~" mean the whole disk.
-    const std::filesystem::path homePath =
-        home.has_value() ? pathFromUtf8(*home) : std::filesystem::path{};
-
-    if (!home.has_value() || !homePath.is_absolute() || homePath == homePath.root_path())
-    {
-        return std::nullopt;
-    }
-
-    const std::filesystem::path relative = aFile.lexically_relative(homePath);
-
-    if (relative.empty() || *relative.begin() == "..")
-    {
-        return std::nullopt;
-    }
-
-    // The UTF-8 form: generic_string() throws on Windows for a letter outside the ANSI code page.
-    const std::u8string text = relative.generic_u8string();
-
-    return "~/" + std::string(reinterpret_cast<const char*>(text.data()), text.size());
-}
-
 #if !defined(_WIN32)
+
+/// Flushes the file to the disk. On macOS `fsync` leaves the data in the disk cache, so
+/// `F_FULLFSYNC` is tried first; some file systems do not support it, then `fsync` is used.
+bool flushToDisk(int aDescriptor) {
+#if defined(__APPLE__)
+    if (::fcntl(aDescriptor, F_FULLFSYNC) == 0)
+    {
+        return true;
+    }
+#endif
+
+    return ::fsync(aDescriptor) == 0;
+}
 
 /// Writes all bytes to the descriptor. False when the write fails.
 bool writeAll(int aDescriptor, std::string_view aContent) {
@@ -91,7 +78,13 @@ ProfileStore ProfileStore::forUser(const EnvLookup& aEnv) {
     try
     {
         std::filesystem::path file = dataFolder(aEnv) / kFileName;
-        std::optional<std::string> location = locationText(file, aEnv);
+
+#if defined(_WIN32)
+        // The text names the variable, not the user's folder, so it never holds the user's name.
+        std::optional<std::string> location = "%LOCALAPPDATA%\\TaxBrokerReport\\profile.json";
+#else
+        std::optional<std::string> location = homeRelativeText(file, aEnv);
+#endif
 
         return ProfileStore(std::move(file), std::move(location));
     } catch (const std::runtime_error&)
@@ -244,7 +237,7 @@ void ProfileStore::write(std::string_view aContent) const {
 
     // An existing temporary file keeps its old mode in open(), so set it again.
     bool succeeded = ::fchmod(descriptor, 0600) == 0 && writeAll(descriptor, aContent) &&
-                     ::fsync(descriptor) == 0;
+                     flushToDisk(descriptor);
 
     succeeded = ::close(descriptor) == 0 && succeeded;
     succeeded = succeeded && ::rename(temporary.c_str(), mFile->c_str()) == 0;

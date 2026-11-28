@@ -285,7 +285,28 @@ jobs:
           echo "$server"
           "$bin" --version
           "$server" --version
+          echo "CLI_BINARY=$bin" >> "$GITHUB_ENV"
           echo "SERVER_BINARY=$server" >> "$GITHUB_ENV"
+
+      # The unit tests carry the manifest through their own CMake line; this proves the two
+      # programs that ship carry it. The command line names a file that is not there, and the
+      # message must have the UTF-8 bytes of the name (the letter c with a caron is C4 8D).
+      - name: Check the UTF-8 manifest of the programs (Windows)
+        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          name="$(printf 'dav\xC4\x8Dni.csv')"
+          printf 'taxbroker: The CSV file dav\xC4\x8Dni.csv does not exist or is not a file.\n' > expected.txt
+
+          "$CLI_BINARY" report --year 2024 --taxpayer taxpayer.json --out out \
+              --trade-republic "$name" 2> stderr.txt || true
+          head -n 1 stderr.txt > first_line.txt
+          cmp first_line.txt expected.txt
+
+          # The manifest is stored as text in the program. The linker may write the element with a
+          # namespace prefix (`ms_windowsSettings:activeCodePage`), so the pattern allows one.
+          grep -aqE 'activeCodePage[^>]*>UTF-8<' "$CLI_BINARY"
+          grep -aqE 'activeCodePage[^>]*>UTF-8<' "$SERVER_BINARY"
 
       - name: Check the hardening of the server (Windows)
         if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
