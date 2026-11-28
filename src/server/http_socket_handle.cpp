@@ -14,7 +14,10 @@ void keepFromChildProcesses(boost::asio::ip::tcp::acceptor& aAcceptor) {
 #if defined(_WIN32)
     // Winsock sockets are inheritable by default; a browser program started with inherited handles
     // would keep the port open after the server ends.
-    const HANDLE socket = reinterpret_cast<HANDLE>(aAcceptor.native_handle());
+    // On Windows Asio's native handle is a small wrapper class, not a plain SOCKET: convert it
+    // to the SOCKET first, then to a HANDLE (a reinterpret_cast cannot use the conversion).
+    const SOCKET rawSocket = aAcceptor.native_handle();
+    const HANDLE socket = reinterpret_cast<HANDLE>(rawSocket);
 
     if (!::SetHandleInformation(socket, HANDLE_FLAG_INHERIT, 0))
     {

@@ -25,9 +25,11 @@ TEST(HttpSocketHandleTest, ListeningSocketIsNotPassedToChildProcesses) {
     keepFromChildProcesses(acceptor);
 
 #if defined(_WIN32)
+    // Asio's native handle on Windows is a wrapper class: convert it to the SOCKET first.
+    const SOCKET rawSocket = acceptor.native_handle();
     DWORD flags = 0;
 
-    ASSERT_TRUE(::GetHandleInformation(reinterpret_cast<HANDLE>(acceptor.native_handle()), &flags));
+    ASSERT_TRUE(::GetHandleInformation(reinterpret_cast<HANDLE>(rawSocket), &flags));
 
     // HANDLE_FLAG_INHERIT is the only inheritance flag; 0 means no child gets the socket.
     EXPECT_EQ(flags & HANDLE_FLAG_INHERIT, 0UL);
