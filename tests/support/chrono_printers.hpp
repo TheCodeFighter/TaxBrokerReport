@@ -4,7 +4,7 @@
 // `std::chrono` time point with `std::format`, which needs `std::to_chars` for floating point
 // and that is only available from macOS 13.3 (the build targets macOS 11.0). The header is
 // force-included into every test target (see tests/CMakeLists.txt), so every `EXPECT_EQ` on a
-// `Date` or `SourceTimestamp` sees it.
+// `Date`, `SourceTimestamp`, weekday or duration sees it.
 //
 // `PrintTo` is found through argument-dependent lookup, so it has to be in `std::chrono`, the
 // namespace of the time point. That is the only place GoogleTest looks for a standard type.
@@ -34,6 +34,26 @@ template <class Duration> void PrintTo(const sys_time<Duration>& aTime, std::ost
     }
 
     aOut->fill(savedFill);
+}
+
+/// Prints a weekday as its English short name, or its number when it is not 0 to 6.
+inline void PrintTo(const weekday& aWeekday, std::ostream* aOut) {
+    constexpr const char* kNames[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    const unsigned number = aWeekday.c_encoding();
+    if (number < 7)
+    {
+        *aOut << kNames[number];
+    }
+    else
+    {
+        *aOut << number << " is not a weekday";
+    }
+}
+
+/// Prints a duration as its count and its period, for example `5[1/1000]s` for 5 milliseconds.
+template <class Rep, class Period>
+void PrintTo(const duration<Rep, Period>& aDuration, std::ostream* aOut) {
+    *aOut << aDuration.count() << '[' << Period::num << '/' << Period::den << "]s";
 }
 
 } // namespace std::chrono

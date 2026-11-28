@@ -43,4 +43,16 @@ TEST(ChronoPrintersTest, PrintsASourceTimestampWithTimeOfDayAndMilliseconds) {
     EXPECT_EQ(testing::PrintToString(stamp), "2024-03-09 07:05:03.042");
 }
 
+TEST(ChronoPrintersTest, PrintsAWeekdayByName) {
+    EXPECT_EQ(testing::PrintToString(std::chrono::Sunday), "Sun");
+    EXPECT_EQ(testing::PrintToString(std::chrono::Wednesday), "Wed");
+    EXPECT_EQ(testing::PrintToString(std::chrono::Saturday), "Sat");
+}
+
+TEST(ChronoPrintersTest, PrintsADurationWithItsCountAndPeriod) {
+    EXPECT_EQ(testing::PrintToString(std::chrono::milliseconds{5}), "5[1/1000]s");
+    EXPECT_EQ(testing::PrintToString(std::chrono::seconds{120}), "120[1/1]s");
+    EXPECT_EQ(testing::PrintToString(std::chrono::hours{2}), "2[3600/1]s");
+}
+
 } // namespace
