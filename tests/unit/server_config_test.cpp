@@ -159,14 +159,18 @@ TEST(ServerConfigTest, OtherAddressesAreNotLoopback) {
 }
 
 TEST(ServerConfigTest, LaunchFileIsReadFromTheEnvironment) {
-    const auto result =
-        readServerConfig(envOf({{"TBR_LAUNCH_FILE", "/workspace/runtime/launch/launch.html"}}));
+#if defined(_WIN32)
+    const std::string launchFile = "C:/workspace/runtime/launch/launch.html";
+#else
+    const std::string launchFile = "/workspace/runtime/launch/launch.html";
+#endif
+    const auto result = readServerConfig(envOf({{"TBR_LAUNCH_FILE", launchFile}}));
 
     ASSERT_TRUE(std::holds_alternative<ServerConfig>(result));
 
     const ServerConfig& config = std::get<ServerConfig>(result);
     ASSERT_TRUE(config.mLaunchFile.has_value());
-    EXPECT_EQ(config.mLaunchFile->string(), "/workspace/runtime/launch/launch.html");
+    EXPECT_EQ(config.mLaunchFile->string(), launchFile);
 }
 
 TEST(ServerConfigTest, RelativeLaunchFileIsRefused) {

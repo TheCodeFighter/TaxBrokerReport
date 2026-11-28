@@ -244,11 +244,14 @@ jobs:
 
           exit 1
 
+      # A plain --parallel is an unlimited make -j on macOS: all compiles start at once and the
+      # runner (3 cores) runs out of memory. The timeout fails a stuck build with a readable log.
       - name: Build
         if: steps.changes.outputs.run == 'true'
         shell: bash
+        timeout-minutes: 30
         run: |
-          cmake --build build/native --config Debug --parallel \
+          cmake --build build/native --config Debug --parallel 3 \
               --target taxbroker_unit_tests taxbroker taxbroker_server
 
       - name: Run the unit tests

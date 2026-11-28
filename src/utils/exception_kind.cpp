@@ -4,6 +4,8 @@
 #include <exception>
 #include <memory>
 #include <new>
+#include <string>
+#include <string_view>
 #include <typeinfo>
 
 #if defined(__GNUG__)
@@ -28,7 +30,20 @@ std::string typeName(const std::type_info& aType) {
     }
 #endif
 
-    return aType.name();
+    std::string name = aType.name();
+
+#if defined(_MSC_VER)
+    // MSVC writes "class std::runtime_error"; the other compilers write "std::runtime_error".
+    for (const std::string_view prefix : {"class ", "struct "})
+    {
+        if (name.starts_with(prefix))
+        {
+            name.erase(0, prefix.size());
+        }
+    }
+#endif
+
+    return name;
 }
 
 } // namespace
