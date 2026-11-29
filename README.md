@@ -107,14 +107,14 @@ release comes with the beta. It needs no installation and no other software.
    program from inside the zip.
 3. Double click `taxbroker_server.exe`. A black window shows a link, and your browser opens on it
    (the link works once, for 2 minutes; if the browser does not open, copy the link into it).
-4. The programs of a release are signed by SignPath Foundation (right click the `.exe`,
-   Properties, Digital Signatures). Windows can still show "Windows protected your PC"
+4. The programs of a release are normally signed by SignPath Foundation (right click the `.exe`,
+   Properties, Digital Signatures; the release notes say if a release is not signed). Windows can still show "Windows protected your PC"
    (SmartScreen) for a new version that few people have started yet: click "More info", then "Run
    anyway". It appears only for the first start. A file from the CI artifacts of a commit is not
    signed, so its first start always shows it.
 
 Stop it with the "Quit the program" button in the page or by closing the black window; it also
-stops by itself as described above. The command line is `.\taxbroker.exe report --help` in the
+stops by itself as described above. The command line is `.\taxbroker_console.exe report --help` in the
 folder (PowerShell). To remove it, delete the folder and, if you no longer need them,
 `%LOCALAPPDATA%\TaxBrokerReport\` (the log, which holds no amounts, names or paths, and the saved
 taxpayer details, only if you chose to save them; they are per computer and are not copied to

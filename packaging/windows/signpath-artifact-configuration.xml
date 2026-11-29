@@ -13,7 +13,7 @@
     <zip-file path="TaxBrokerReport-*-windows-x86_64.zip">
       <directory path="TaxBrokerReport-*-windows-x86_64">
         <pe-file-set>
-          <include path="taxbroker.exe" />
+          <include path="taxbroker_console.exe" />
           <include path="taxbroker_server.exe" />
           <authenticode-sign />
         </pe-file-set>

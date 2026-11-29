@@ -68,7 +68,9 @@ folder="TaxBrokerReport-$version-windows-x86_64"
 zip_name="$folder.zip"
 mkdir -p "$work/$folder"
 
-cp "$program_dir/taxbroker_server.exe" "$program_dir/taxbroker.exe" "$work/$folder/"
+cp "$program_dir/taxbroker_server.exe" "$work/$folder/"
+# The command-line program is named so that nobody takes it for the app and double clicks it.
+cp "$program_dir/taxbroker.exe" "$work/$folder/taxbroker_console.exe"
 cp "$repo_root/LICENSE" "$work/$folder/LICENSE.txt"
 cp "$repo_root/THIRD_PARTY_NOTICES.txt" "$work/$folder/THIRD_PARTY_NOTICES.txt"
 sed "s/@VERSION@/$version/g" "$script_dir/README.txt" >"$work/$folder/README.txt"

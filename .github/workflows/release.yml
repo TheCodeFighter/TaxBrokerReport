@@ -195,13 +195,15 @@ jobs:
   # Checks the packages that `production` built, attests every file (the three signing permissions
   # are only here, in a job that runs no built code) and hands the release folder to the next job.
   # The Windows package is the signed one when `sign-windows` ran. A skipped signing job (the
-  # switch is off) is allowed; a failed one stops the release.
+  # switch is off) is allowed; a failed or cancelled one (for example a timeout) stops the release.
   attest:
     name: Attest the packages
     needs: [ci, production, sign-windows]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.ci.result == 'success' &&
-      needs.production.result == 'success' && needs.sign-windows.result != 'failure' }}
+      needs.production.result == 'success' &&
+      (needs.sign-windows.result == 'success' ||
+      (vars.SIGN_WINDOWS != 'true' && needs.sign-windows.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

@@ -17,8 +17,8 @@ Zagon
   2. Dvakrat kliknite taxbroker_server.exe. Odpre se črno okno s povezavo, nato brskalnik.
      Če se brskalnik ne odpre, povezavo iz črnega okna kopirajte vanj. Povezava deluje enkrat in
      2 minuti.
-  3. Programa izdaje sta podpisana (SignPath Foundation; desni klik na .exe, Lastnosti, Digitalni
-     podpisi). Ob prvem zagonu Windows lahko vseeno pokaže modro okno »Windows je zaščitil vaš
+  3. Programa izdaje sta običajno podpisana (SignPath Foundation; desni klik na .exe, Lastnosti,
+     Digitalni podpisi; opombe izdaje povedo, če izdaja ni podpisana). Ob prvem zagonu Windows lahko vseeno pokaže modro okno »Windows je zaščitil vaš
      računalnik« (SmartScreen), če novo različico še malo ljudi zaganja. Kliknite »Več
      informacij« in nato »Vseeno zaženi«. Datoteka iz artefaktov CI ni podpisana in ga pokaže
      vedno. Pred tem preverite, da ste datoteko prenesli z uradne strani projekta in
@@ -31,9 +31,10 @@ Izklop
   po zaprtju zadnjega zavihka (osvežitev strani ga ne izklopi), če se nihče ne prijavi v
   3 minutah ali če ga 60 minut ne uporabljate.
 
-Ukazna vrstica (v mapi programa, v oknu PowerShell ali ukaznem pozivu)
-  .\taxbroker.exe report --help
-  .\taxbroker.exe --version
+Ukazna vrstica (v mapi programa, v oknu PowerShell ali ukaznem pozivu; program je
+taxbroker_console.exe, ne zaženite ga z dvoklikom, saj se okno takoj zapre)
+  .\taxbroker_console.exe report --help
+  .\taxbroker_console.exe --version
 
 Podatki in dnevnik (program jih ustvari sam)
   %LOCALAPPDATA%\TaxBrokerReport\     dnevnik taxbroker.log (brez zneskov, imen in poti) in
@@ -66,8 +67,8 @@ Start
   2. Double click taxbroker_server.exe. A black window with a link opens, then your browser.
      If the browser does not open, copy the link from the black window into it. A link works
      once and for 2 minutes.
-  3. The programs of a release are signed (SignPath Foundation; right click the .exe, Properties,
-     Digital Signatures). At the first start Windows can still show a blue window "Windows
+  3. The programs of a release are normally signed (SignPath Foundation; right click the .exe,
+     Properties, Digital Signatures; the release notes say if a release is not signed). At the first start Windows can still show a blue window "Windows
      protected your PC" (SmartScreen) for a new version that few people have started yet. Click
      "More info" and then "Run anyway". A file from the CI artifacts of a commit is not signed and
      always shows it. Before that, check that you downloaded the file from the project's own
@@ -80,9 +81,10 @@ Stop
   by itself: 10 seconds after you close its last browser tab (a reload does not stop it), when
   nobody logs in within 3 minutes, or when it is not used for 60 minutes.
 
-Command line (in the program folder, in a PowerShell window or the command prompt)
-  .\taxbroker.exe report --help
-  .\taxbroker.exe --version
+Command line (in the program folder, in a PowerShell window or the command prompt; the program is
+taxbroker_console.exe, do not double click it: its window closes at once)
+  .\taxbroker_console.exe report --help
+  .\taxbroker_console.exe --version
 
 Data and log (the program makes these itself)
   %LOCALAPPDATA%\TaxBrokerReport\     the log taxbroker.log (no amounts, names or paths) and the

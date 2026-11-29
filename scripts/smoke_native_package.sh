@@ -165,7 +165,7 @@ native_path() {
 if [[ "$system" == "windows" ]]; then
     cpu="x86_64"
     expected_name="TaxBrokerReport-$version-windows-x86_64.zip"
-    cli_name="taxbroker.exe"
+    cli_name="taxbroker_console.exe"
     server_name="taxbroker_server.exe"
 else
     case "$(uname -m)" in
@@ -218,7 +218,7 @@ if [[ "$system" == "windows" ]]; then
     fi
 
     program_dir="$work/unpacked/TaxBrokerReport-$version-windows-x86_64"
-    expected_files="$(printf '%s\n' LICENSE.txt README.txt THIRD_PARTY_NOTICES.txt taxbroker.exe taxbroker_server.exe)"
+    expected_files="$(printf '%s\n' LICENSE.txt README.txt THIRD_PARTY_NOTICES.txt taxbroker_console.exe taxbroker_server.exe)"
 else
     mount_dir="$work/mount"
     mkdir -p "$mount_dir"
@@ -263,7 +263,8 @@ for program in "$cli" "$server"; do
 done
 
 # A release zip: both programs carry a valid Authenticode signature of SignPath Foundation. A trial
-# zip (--signed-test): a signature with a signer, from the test certificate (status not checked).
+# zip (--signed-test): a signature with a signer from the test certificate, whose status is
+# not trusted by Windows (never HashMismatch or NotSigned).
 if [[ "$signed" -ne 0 ]]; then
     if [[ "$system" != "windows" ]]; then
         echo "--signed and --signed-test need Windows (Authenticode)." >&2
@@ -271,8 +272,9 @@ if [[ "$signed" -ne 0 ]]; then
     fi
 
     for program in "$cli" "$server"; do
-        signature="$(powershell.exe -NoProfile -Command \
-            "\$s = Get-AuthenticodeSignature -LiteralPath '$(native_path "$program")'; \$s.Status.ToString() + '|' + \$s.SignerCertificate.Subject" |
+        # The path goes through an environment variable, so a quote in it cannot break the command.
+        signature="$(TBR_SIG_PATH="$(native_path "$program")" MSYS2_ENV_CONV_EXCL="TBR_SIG_PATH" powershell.exe -NoProfile -Command \
+            "\$s = Get-AuthenticodeSignature -LiteralPath \$env:TBR_SIG_PATH; \$s.Status.ToString() + '|' + \$s.SignerCertificate.Subject" |
             tr -d '\r' || true)"
         status="${signature%%|*}"
 
@@ -280,7 +282,7 @@ if [[ "$signed" -ne 0 ]]; then
 
         if [[ "$signed" -eq 1 && "$status" == "Valid" && "$signature" == *"SignPath Foundation"* ]]; then
             pass "$(basename -- "$program") is signed by SignPath Foundation (Authenticode Valid)"
-        elif [[ "$signed" -eq 2 && "$status" != "NotSigned" && -n "$signer" ]]; then
+        elif [[ "$signed" -eq 2 && ( "$status" == "Valid" || "$status" == "UnknownError" || "$status" == "NotTrusted" ) && -n "$signer" ]]; then
             pass "$(basename -- "$program") has a test signature (status $status)"
         else
             fail "$(basename -- "$program") signature: $signature"

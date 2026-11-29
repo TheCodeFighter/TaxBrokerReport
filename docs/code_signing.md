@@ -6,11 +6,13 @@ Which files of a release are signed, by whom, and how to check a file.
 
 | File | Signature |
 | --- | --- |
-| `taxbroker.exe` and `taxbroker_server.exe` in the Windows zip of a release | Authenticode, by SignPath Foundation |
+| `taxbroker_console.exe` and `taxbroker_server.exe` in the Windows zip of a release | Authenticode, by SignPath Foundation |
 | `TaxBrokerReport.app` in the two macOS disk images | ad hoc (no developer identity), not notarized |
 | Linux packages (tar.gz, deb, AppImage) | none; they start the same signed or not |
 
-Files of a pull request or of `main` (the CI artifacts) are never signed. Every file of a release
+Files of a pull request or of `main` (the CI artifacts) are never signed. The only exception is
+the zip of a manual trial run of Release: it has a test signature that Windows does not trust and
+is not meant for users. Every file of a release
 also has a GitHub build attestation and a line in `SHA256SUMS` (see "Check a file").
 
 Free code signing is provided by [SignPath.io](https://signpath.io), certificate by
@@ -39,8 +41,9 @@ signing token is a secret of the environment `release` and is read by one job on
 
 ## Privacy
 
-The program sends no data to another computer. It serves only `127.0.0.1` (your own computer) and
-reads the files you choose; it makes no network request to any other address. The only thing that
+The program sends no data to another computer. It listens on `127.0.0.1` (your own computer) by
+default, and on another address only if `TBR_SERVER_HOST` is set (the Docker development setup
+uses `0.0.0.0` inside its container). It reads the files you choose; it makes no network request to any other address. The only thing that
 reaches the signing service is the build of the program, never your data.
 
 ## Check a file
