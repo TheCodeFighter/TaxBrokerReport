@@ -149,6 +149,23 @@ TaxBrokerReport to the Trash and, if you no longer need it, delete
 `~/Library/Application Support/TaxBrokerReport/` (the log, which holds no amounts, names or paths,
 and the saved taxpayer details, only if you chose to save them).
 
+## Check where a file comes from
+
+Every file of a release (the packages and the `.cdx.json` files) is attested by GitHub Actions of
+this repository: it was built from the tagged commit, not on a personal computer. With the
+[GitHub CLI](https://cli.github.com) installed:
+
+```sh
+gh attestation verify TaxBrokerReport-2.0.0-windows-x86_64.zip --repo TheCodeFighter/TaxBrokerReport
+```
+
+A passing check prints `Verification succeeded!` and the workflow that built the file. Only
+files of a published release have an attestation; a file of a CI run has none. Next to each
+platform's packages is an SBOM, `taxbroker-<version>-<platform>.cdx.json` (CycloneDX): the list of
+the libraries inside the programs with their versions. It is attached to the packages as well:
+`gh attestation verify <file> --repo TheCodeFighter/TaxBrokerReport --predicate-type
+https://cyclonedx.org/bom`.
+
 ## Build and run
 
 For now the tool is built and run in Docker on Linux. You need Docker Engine and Docker Compose.

@@ -69,7 +69,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The vcpkg and configure steps are the ones of the `native` job in ci.yml; keep them equal. The
+      # The vcpkg and configure steps are the ones of the `native` job in native.yml; keep them equal. The
       # cache key is the same, so this job reads the packages that job built.
       - name: Set up vcpkg
         id: vcpkg

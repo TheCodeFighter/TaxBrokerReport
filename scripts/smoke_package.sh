@@ -16,7 +16,7 @@ Usage: smoke_package.sh PACKAGE_DIR
   the CPU of this computer (x86_64: `-x86_64` and `_amd64` names; aarch64: `-aarch64` and
   `_arm64`; the packages are built on the CPU they are checked on):
 
-    - SHA256SUMS matches the three files
+    - SHA256SUMS matches the three packages and the SBOM (.cdx.json)
     - the tar.gz: entries, modes, owner, `--version`, the report CLI against the golden file,
       the log folder, and the server (start, link, page and assets, SIGHUP, SIGTERM)
     - the deb in a clean Ubuntu 24.04 container without network: install, `--version`, the report
@@ -132,10 +132,11 @@ esac
 tar_file="$package_dir/taxbroker-$version-linux-$cpu.tar.gz"
 deb_file="$package_dir/taxbroker_${version}_${deb_arch}.deb"
 appimage_file="$package_dir/TaxBrokerReport-$version-$cpu.AppImage"
+sbom_file="$package_dir/taxbroker-$version-linux-$cpu.cdx.json"
 
 echo "==> The packages of version $version"
 
-for file in "$tar_file" "$deb_file" "$appimage_file" "$package_dir/SHA256SUMS"; do
+for file in "$tar_file" "$deb_file" "$appimage_file" "$sbom_file" "$package_dir/SHA256SUMS"; do
     if [[ ! -f "$file" ]]; then
         echo "Missing: $(basename "$file")" >&2
         exit 1
@@ -145,7 +146,7 @@ done
 # ---- P5: the sums
 echo "==> SHA256SUMS"
 check "sha256sum -c SHA256SUMS" bash -c "cd '$package_dir' && sha256sum -c SHA256SUMS"
-check "SHA256SUMS has three lines" test "$(wc -l <"$package_dir/SHA256SUMS")" -eq 3
+check "SHA256SUMS has four lines" test "$(wc -l <"$package_dir/SHA256SUMS")" -eq 4
 
 # ---- P1, P2: the tar
 echo "==> tar.gz"

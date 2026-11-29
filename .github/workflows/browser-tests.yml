@@ -1,0 +1,90 @@
+name: Browser tests
+
+# The browser tests (frontend/e2e) against the static taxbroker_server that the Linux x86-64 job of
+# the `Production` workflow built and uploaded (the artifact `static-binaries`). Called from
+# `production.yml` after the Linux jobs: an artifact can only be handed to jobs of the same run.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The browser tests (frontend/e2e): Chromium drives the page against the static
+  # taxbroker_server of the Linux x86-64 job. They run in the e2e image (the dev image plus
+  # Chromium), which this job builds itself: the dev image is not shared with the `CI` workflow. A
+  # pull request runs the steps only when a file that the page, the server or the tests depend on changes; a push to
+  # main always runs them. The job itself always runs and reports success when the steps are
+  # skipped, so the main-branch protection rule can require it.
+  browser-tests:
+    # Keep this name stable: the main-branch protection rule should require this check
+    # (`Browser tests / Chromium`, with the name of the calling job in `production.yml`).
+    name: Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          watched='^(frontend/.*|src/.*|include/.*|resources/.*|docker/.*|CMakeLists\.txt'
+          watched+='|scripts/(e2e|build|lib|frontend)\.sh|tests/test_data/manual/.*'
+          watched+='|\.github/(workflows/(production|browser-tests)\.yml|actions/.*))$'
+
+          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "Skipped: no change that the browser tests depend on."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the development image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh image
+
+      - name: Build the browser test image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh e2e-image
+
+      - name: Download the static binaries
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: static-binaries
+          path: ${{ runner.temp }}/static-binaries
+
+      - name: Unpack the static binaries
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir -p build/static
+          tar -C build/static -xf "$RUNNER_TEMP/static-binaries/static-binaries.tar"
+
+      - name: Install the frontend packages
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/frontend.sh install
+
+      - name: Run the browser tests
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/e2e.sh --reuse-build
+
+      - name: Upload the screenshots of failed tests
+        if: failure() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-test-screenshots
+          path: runtime/e2e/
+          if-no-files-found: ignore
+          retention-days: 7

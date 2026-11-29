@@ -1,0 +1,281 @@
+name: Native
+
+# The native Windows and macOS development builds and the tests of the host scripts, without
+# Docker. Called from `ci.yml` at the start of the run (they need no image and no build tree), so
+# they run beside the Docker jobs.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The native jobs build the backend without Docker on Windows (MSVC) and macOS (AppleClang, on
+  # Apple Silicon and on Intel) and run the unit, boundary and integration tests, so a Windows or
+  # macOS portability error shows here and not first in a release build. Development stays in
+  # Docker; native builds exist only in CI. The dependencies come from vcpkg (vcpkg.json), cloned
+  # at the pinned commit (the builtin-baseline).
+  # A pull request that changes only frontend, docs or Markdown files skips the steps; a push to
+  # main and the release workflow always run them. The runner labels are fixed on purpose (a
+  # `latest` label moves to a new image without notice) and are raised by hand.
+  native:
+    # Keep these names stable: a ruleset names them as required checks.
+    name: Development build (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x86_64
+            runner: windows-2022
+            triplet: x64-windows-static
+          - name: macOS arm64
+            runner: macos-26
+            triplet: arm64-osx
+          # The last Intel image GitHub offers; it is retired with the macOS 15 image (2027). The
+          # label is this one field.
+          - name: macOS x86_64
+            runner: macos-15-intel
+            triplet: x64-osx
+    env:
+      VCPKG_DISABLE_METRICS: 1
+      TRIPLET: ${{ matrix.triplet }}
+      # A test that blocks must fail by itself, not hold the job until the job time limit.
+      CTEST_TIMEOUT: 120
+      # The out-of-memory tests skip when the allocation hook does not run: fail instead.
+      TBR_REQUIRE_ALLOCATION_HOOK: 1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for related changes
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          # Only these paths skip the job; any other path (an unknown one too) runs the steps.
+          skipped='^(frontend/.*|docs/.*|.*\.md)$'
+          changed="$(git diff --name-only "$BASE_SHA...HEAD")"
+
+          if [[ -n "$changed" ]] && ! grep -Evq "$skipped" <<< "$changed"; then
+              echo "Skipped: only frontend, docs or Markdown files changed."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show the line end setting of the checkout
+        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: git config --show-origin core.autocrlf || echo "core.autocrlf is not set"
+
+      # vcpkg at the commit of vcpkg.json, with the cache of the packages it builds (the same steps
+      # as the `package` job below, which builds without the cache).
+      - name: Set up vcpkg
+        id: vcpkg
+        if: steps.changes.outputs.run == 'true'
+        uses: ./.github/actions/vcpkg-setup
+        with:
+          triplet: ${{ matrix.triplet }}
+          cache: "true"
+
+      - name: Configure
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        env:
+          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
+          VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+          # Our own triplets: the macOS ones set the deployment target for the vcpkg libraries.
+          OVERLAY_TRIPLETS: ${{ github.workspace }}/cmake/vcpkg-triplets
+        run: |
+          mkdir -p "$VCPKG_CACHE_DIR"
+          export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
+          export VCPKG_BINARY_SOURCES="clear;files,$VCPKG_CACHE_DIR,readwrite"
+          export VCPKG_ROOT="$VCPKG_ROOT_DIR"
+
+          # Windows: the Visual Studio 2022 generator for x64. macOS: the default generator and the
+          # first macOS version of arm64, so a library feature that is newer fails here.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+              platform_options=(-G "Visual Studio 17 2022" -A x64)
+          else
+              platform_options=(-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+          fi
+
+          # A GitHub download can fail with an HTTP error, so the configure runs up to three times.
+          for attempt in 1 2 3; do
+              if cmake -S . -B build/native "${platform_options[@]}" \
+                  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
+                  -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DVCPKG_OVERLAY_TRIPLETS="$OVERLAY_TRIPLETS" \
+                  -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
+                  -DCMAKE_BUILD_TYPE=Debug; then
+                  exit 0
+              fi
+
+              echo "Configure attempt $attempt failed." >&2
+          done
+
+          exit 1
+
+      # A plain --parallel is an unlimited make -j on macOS: all compiles start at once and the
+      # runner (3 cores) runs out of memory. The timeout fails a stuck build with a readable log.
+      - name: Build
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          cmake --build build/native --config Debug --parallel 3 \
+              --target taxbroker_unit_tests taxbroker_integration_tests \
+              taxbroker_parse_mode_tests taxbroker taxbroker_server
+
+      - name: Run the unit tests
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          ctest --test-dir build/native -C Debug -L '^unit$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      - name: Run the boundary tests
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          ctest --test-dir build/native -C Debug -L '^boundary$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      # The integration tests include the parse mode tests (the whole application on the manual test
+      # files, once per parse mode, compared byte by byte; .gitattributes keeps LF line ends on
+      # Windows) and the real `taxbroker` on the synthetic fixture. The server suites are not built
+      # here: they are Linux only (tests/CMakeLists.txt).
+      - name: Run the integration tests
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          ctest --test-dir build/native -C Debug -L '^integration$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      # The unit tests are another program: start the two programs that users run.
+      - name: Start the programs
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          bin="$(find build/native -type f \( -name taxbroker -o -name taxbroker.exe \) | head -n 1)"
+          server="$(find build/native -type f \( -name taxbroker_server -o -name taxbroker_server.exe \) | head -n 1)"
+
+          if [[ -z "$bin" || -z "$server" ]]; then
+              echo "taxbroker or taxbroker_server was not built" >&2
+              exit 1
+          fi
+
+          echo "$bin"
+          echo "$server"
+          "$bin" --version
+          "$server" --version
+          echo "CLI_BINARY=$bin" >> "$GITHUB_ENV"
+          echo "SERVER_BINARY=$server" >> "$GITHUB_ENV"
+
+      # The unit tests carry the manifest through their own CMake line; this proves the two
+      # programs that ship carry it. The command line names a file that is not there, and the
+      # message must have the UTF-8 bytes of the name (the letter c with a caron is C4 8D).
+      - name: Check the UTF-8 manifest of the programs (Windows)
+        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          name="$(printf 'dav\xC4\x8Dni.csv')"
+          printf 'taxbroker: The CSV file dav\xC4\x8Dni.csv does not exist or is not a file.\n' > expected.txt
+
+          "$CLI_BINARY" report --year 2024 --taxpayer taxpayer.json --out out \
+              --trade-republic "$name" 2> stderr.txt || true
+          # Windows writes the text stream of stderr with CR LF line ends; the check is about the name.
+          head -n 1 stderr.txt | tr -d '\r' > first_line.txt
+          cmp first_line.txt expected.txt
+
+          # The manifest is stored as text in the program. The linker may write the element with a
+          # namespace prefix (`ms_windowsSettings:activeCodePage`), so the pattern allows one.
+          grep -aqE 'activeCodePage[^>]*>UTF-8<' "$CLI_BINARY"
+          grep -aqE 'activeCodePage[^>]*>UTF-8<' "$SERVER_BINARY"
+
+      - name: Check the hardening of the server (Windows)
+        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          dumpbin="$("$vswhere" -latest -find 'VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe' | head -n 1)"
+
+          "$dumpbin" -nologo -headers -loadconfig "$SERVER_BINARY" > dumpbin.txt
+          grep -iE "guard|CET|dynamic base|high entropy|NX compatible" dumpbin.txt || true
+
+          # Control Flow Guard and CET compatibility must be switched on in the built program.
+          grep -iE "CF Instrumented|Control Flow Guard" dumpbin.txt
+          grep -iE "CET compatible|CETCOMPAT|CET Shadow Stack" dumpbin.txt
+
+      - name: Check the deployment target of the server (macOS)
+        if: steps.changes.outputs.run == 'true' && runner.os == 'macOS'
+        shell: bash
+        run: |
+          otool -l "$SERVER_BINARY" | grep -A3 LC_BUILD_VERSION
+          otool -l "$SERVER_BINARY" | grep -E "minos 11\.0"
+
+  # The development scripts run on the host of the developer, which can be a Mac (bash 3.2 and BSD
+  # tools) or Windows with WSL2. This job runs tests/scripts/host_scripts_test.sh on Linux and on
+  # macOS with a fake docker and fake browser openers: no image, no build. A real Docker Desktop
+  # cannot run on these runners. It also runs tests/scripts/sbom_check_test.sh (the SBOM check of
+  # the release packages). A pull request runs it only when a host script changes; a push to main
+  # always runs it.
+  host-scripts:
+    name: Host scripts (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          watched='^(scripts/.*|tests/scripts/.*|docker/docker-compose\.yml|\.github/workflows/(ci|native)\.yml)$'
+
+          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "Skipped: no change in the host scripts."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show the bash version
+        if: steps.changes.outputs.run == 'true'
+        run: /bin/bash --version | head -n 1
+
+      - name: Test the host scripts
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          /bin/bash tests/scripts/host_scripts_test.sh
+          /bin/bash tests/scripts/sbom_check_test.sh
