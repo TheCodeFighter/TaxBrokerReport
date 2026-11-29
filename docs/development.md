@@ -464,7 +464,34 @@ allocation hook cannot work gets a listed `Not built yet:` skip instead of a sil
 - The GitHub Windows runner runs as an administrator, so no test runs as a standard user. That is
   checked by hand with `icacls` before the first Windows package.
 
+### App window
+
+The native server opens the app in an app window of a Chromium browser (`src/server/app_window.cpp`,
+`docs/architecture.md` R6) and falls back to a tab of the default browser. The CMake option
+`TAXBROKER_APP_WINDOW` (default `ON`) selects it; `-DTAXBROKER_APP_WINDOW=OFF` builds the server
+that opens only a tab, as `TAXBROKER_STATIC` selects a static link. Every script and CI job keeps
+the default. The unit tests use fake browsers (scripts in a temporary `PATH`, a fake `open` on
+macOS); the start of a real browser on Windows and macOS is checked by hand, as it opens a window.
+`scripts/smoke_package.sh` puts a fake `google-chrome-stable` and a fake `xdg-settings` first in
+`PATH`, so the real browsers of the computer never open.
+
 ### Known limits on every platform
+
+- The app window needs Chrome, Edge, Brave or Chromium. With only Safari or Firefox (or a snap
+  browser on Linux) the app opens a tab. The macOS Dock shows the browser's icon, not the logo.
+- The app window gets its icon from a hidden file
+  `<data home>/applications/<app_id>.desktop` (on Linux `~/.local/share/applications`) that the
+  server writes at the start: the desktop takes the icon of a Wayland window from a file named
+  like the window's `app_id` (`msedge-__run_user_1000_taxbroker_launch.html-Default` for Edge), not
+  from the page. The id follows the browser and the path of the launch file; it is measured for
+  Edge and unconfirmed for Chrome, Brave and Chromium. The file stays when the app is removed. The
+  icon `taxbroker` comes from the deb package; a tar.gz start has none.
+- A save in Chrome, Edge, Brave or Chromium asks where to put the file (the save dialog of the
+  browser); an app window has no toolbar that would show a download. Any other browser saves in
+  its download folder, and the page says so.
+- The app window keeps a private browser profile in `<state folder>/browser` (on Linux
+  `~/.local/state/taxbroker/browser`), tens of MB after some starts. It can be deleted while the
+  app is closed.
 
 - The launch file is a user-only file with the link token in it. A user who set `.html` files to
   open in an editor gets the page source in that editor, token included. The printed link is the

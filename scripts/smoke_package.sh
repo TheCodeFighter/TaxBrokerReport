@@ -22,8 +22,9 @@ Usage: smoke_package.sh PACKAGE_DIR
     - the AppImage in the same container (extract and run, no FUSE): `--version` and the report
       CLI against the golden file; then the server on this computer as for the tar.gz
 
-  Everything runs with a new HOME and runtime folder outside the checkout and a fake `xdg-open`
-  first in PATH, so no browser opens. It needs Docker, curl and tar. The summary names every
+  Everything runs with a new HOME and runtime folder outside the checkout and a fake browser
+  (`google-chrome-stable`, the first name the app tries), a fake `xdg-settings` (the default
+  browser is Firefox) and a fake `xdg-open` first in PATH, so no real browser opens. It needs Docker, curl and tar. The summary names every
   check that failed.
 EOF2
 }
@@ -82,6 +83,25 @@ echo "$1" >> "$XDG_OPEN_MARKER"
 exit 0
 EOF2
 chmod 755 "$work/bin/xdg-open"
+
+# The fake app-window browser: the app starts the first of its Chromium names that is in PATH. It
+# records its arguments, one per line. The fake xdg-settings says the default browser is Firefox,
+# so a real Edge or Chrome of this computer is never moved to the front.
+cat >"$work/bin/google-chrome-stable" <<'EOF2'
+#!/bin/sh
+for argument in "$@"; do
+    echo "$argument" >> "$APP_BROWSER_MARKER"
+done
+exit 0
+EOF2
+chmod 755 "$work/bin/google-chrome-stable"
+
+cat >"$work/bin/xdg-settings" <<'EOF2'
+#!/bin/sh
+echo firefox.desktop
+exit 0
+EOF2
+chmod 755 "$work/bin/xdg-settings"
 
 # The project version of CMakeLists.txt; the programs must print the same.
 version="$(sed -n 's/^project(TaxBrokerReport VERSION \([0-9.]*\).*/\1/p' "$repo_root/CMakeLists.txt")"
@@ -166,6 +186,7 @@ run_report() {
 home_tar="$work/home_tar"
 mkdir -p "$home_tar"
 export XDG_OPEN_MARKER="$work/opened"
+export APP_BROWSER_MARKER="$work/app_browser"
 
 if HOME="$home_tar" run_report "$work/out_tar" "$tar_dir/taxbroker" &&
     cmp -s "$work/out_tar/Doh-KDVP_2024.xml" "$fixture_dir/Doh-KDVP_2024.golden.xml"; then
@@ -206,6 +227,7 @@ check_server() {
     mkdir -p "$home" "$runtime"
     chmod 700 "$runtime"
     : >"$XDG_OPEN_MARKER"
+    : >"$APP_BROWSER_MARKER"
 
     HOME="$home" XDG_RUNTIME_DIR="$runtime" PATH="$work/bin:$PATH" TBR_SERVER_PORT=0 \
         setsid "$@" >"$output" 2>&1 &
@@ -231,7 +253,23 @@ check_server() {
     local path
 
     check "$label launch file exists" test -f "$launch_file"
-    check "$label opened the launch file in the browser (fake xdg-open)" grep -q "launch.html" "$XDG_OPEN_MARKER"
+
+    # The fake browser writes its arguments after the server started it: wait for them, at most 5 s.
+    for attempt in $(seq 1 50); do
+        grep -q -e "--no-default-browser-check" "$APP_BROWSER_MARKER" && break
+        sleep 0.1
+    done
+
+    check "$label opened the launch file in an app window (fake browser)" \
+        grep -q -e "^--app=file://.*/launch.html$" "$APP_BROWSER_MARKER"
+    check "$label gave the app window its own profile" \
+        grep -q -e "^--user-data-dir=$home/.local/state/taxbroker/browser$" "$APP_BROWSER_MARKER"
+    check "$label wrote the icon file of the app window" \
+        bash -c 'grep -q "^StartupWMClass=chrome-__" "$1"/.local/share/applications/*.desktop' _ "$home"
+    check "$label gave the browser no link with the token" \
+        bash -c '! grep -q "token" "$1"' _ "$APP_BROWSER_MARKER"
+    check "$label did not open a browser tab (fake xdg-open not used)" \
+        bash -c '! grep -q . "$1"' _ "$XDG_OPEN_MARKER"
 
     for path in "" assets/app.js assets/app.css assets/logo.webp; do
         if [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/$path")" == "200" ]]; then

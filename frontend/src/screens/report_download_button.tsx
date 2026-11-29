@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { ApiClient } from "../api/client";
 import { SessionEndedError } from "../api/client";
 import { loadReportXml } from "../api/report_xml";
-import { saveFile } from "../api/saved_file";
+import { saveFile, saveNoteKey } from "../api/saved_file";
 import type { Language, UiTextKey } from "../i18n/ui_texts";
 import { uiText, uiTextWith } from "../i18n/ui_texts";
 
@@ -26,16 +26,18 @@ interface Props {
 export function ReportDownloadButton({ language, apiFetch, reportKey, form, revision, disabled, unsafe = false }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<UiTextKey | undefined>(undefined);
+  const [note, setNote] = useState<UiTextKey | undefined>(undefined);
 
   const save = async () => {
     setBusy(true);
     setProblem(undefined);
+    setNote(undefined);
 
     try {
       const answer = await loadReportXml(apiFetch, reportKey, form, revision);
 
       if ("file" in answer) {
-        saveFile(answer.file);
+        setNote(saveNoteKey(await saveFile(answer.file)));
       } else {
         setProblem(answer.problem === "stale" ? "reportSaveStale" : "runErrorUnexpected");
       }
@@ -61,6 +63,7 @@ export function ReportDownloadButton({ language, apiFetch, reportKey, form, revi
         {uiTextWith(language, unsafe ? "reportSaveUnsafe" : "reportSave", { form })}
       </button>
       <p class="hint">{uiText(language, "reportSaveHint")}</p>
+      <div role="status">{note === undefined ? null : <p class="hint">{uiText(language, note)}</p>}</div>
       <div role="alert">{problem === undefined ? null : <p class="error">{uiText(language, problem)}</p>}</div>
     </div>
   );

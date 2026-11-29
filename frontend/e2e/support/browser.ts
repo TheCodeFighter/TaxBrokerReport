@@ -15,6 +15,14 @@ export function launchBrowser(): Promise<Browser> {
 }
 
 /** A fresh browser profile that accepts downloads and runs in the default (Slovenian) language. */
-export function newContext(browser: Browser): Promise<BrowserContext> {
-  return browser.newContext({ acceptDownloads: true, locale: "sl-SI" });
+export async function newContext(browser: Browser): Promise<BrowserContext> {
+  const context = await browser.newContext({ acceptDownloads: true, locale: "sl-SI" });
+
+  // No save dialog: a test cannot answer it, and the page then saves through the link, which
+  // Playwright sees as a download.
+  await context.addInitScript(() => {
+    delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+
+  return context;
 }
