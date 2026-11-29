@@ -10,11 +10,22 @@ name: Release
 # published: the maintainer reads the draft in GitHub (Releases) and publishes it by hand. The tag
 # must be `v` plus the version of CMakeLists.txt, so the footer of the application shows exactly
 # the released version.
+#
+# The two Windows programs are signed by SignPath Foundation (free code signing for open source
+# projects) in the job `sign-windows`, the only job with the environment `release` (a required
+# reviewer) and the only one that reads the SignPath token. It runs between the checks and `attest`,
+# so the checksums and attestations are of the signed zip. A repository variable `SIGN_WINDOWS` that
+# is not `true` skips it, and the zip goes through as built. The macOS app stays signed ad hoc and
+# the Linux files are not signed: `attest` is their check. A manual run (`workflow_dispatch`, from
+# `main`) builds, signs and checks the Windows zip and keeps it for 3 days, without a tag, an
+# attestation or a draft: the trial that proves the signing before the first tag. The trial uses the SignPath policy
+# `test-signing` (a test certificate), so the Foundation certificate signs only a pushed tag.
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +33,7 @@ permissions:
 jobs:
   check-tag:
     name: Check the tag
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -46,27 +58,157 @@ jobs:
   ci:
     name: CI
     needs: check-tag
+    if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
       pull-requests: write
 
   # Builds, tests, checks and packages every platform in Release and runs the browser tests, in
-  # parallel with `ci`. The same workflow as for a push to main.
+  # parallel with `ci`. The same workflow as for a push to main. A manual run has no tag to check.
   production:
     name: Production
     needs: check-tag
+    if: ${{ !cancelled() && needs.check-tag.result != 'failure' }}
     uses: ./.github/workflows/production.yml
     permissions:
       contents: read
 
+  # Signs the two programs of the Windows zip through SignPath Foundation. The job has the
+  # environment `release` (its required reviewer must approve; the secret `SIGNPATH_API_TOKEN` is
+  # there and nowhere else) and runs after `ci` and `production`, so nothing that failed is signed.
+  # SignPath reads the artifact of this run (hence `actions: read`) and its signing policy asks the
+  # maintainer for a second approval. The signed zip is checked with the same script as the
+  # unsigned one, plus the Authenticode signature, and uploaded with new sums.
+  sign-windows:
+    name: Sign the Windows programs
+    needs: [ci, production]
+    if: >-
+      ${{ !cancelled() && vars.SIGN_WINDOWS == 'true' && needs.production.result == 'success' &&
+      (needs.ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    environment: release
+
+    permissions:
+      contents: read
+      actions: read
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the unsigned Windows package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: taxbroker-windows-x86_64-*
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Check the unsigned package
+        id: unsigned
+        run: |
+          set -euo pipefail
+
+          folder="$(ls -d "$RUNNER_TEMP"/unsigned/taxbroker-windows-x86_64-*)"
+          test "$(echo "$folder" | wc -l)" -eq 1
+          (cd "$folder" && sha256sum -c SHA256SUMS)
+          test "$(ls "$folder"/*.zip | wc -l)" -eq 1
+
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+          echo "zip=$(ls "$folder"/*.zip)" >> "$GITHUB_OUTPUT"
+
+      # Only the zip goes to SignPath (the step's artifact id names it).
+      - name: Upload the zip for signing
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-unsigned
+          path: ${{ steps.unsigned.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      # The signed artifact is saved extracted: the folder then holds the signed zip. The artifact
+      # configuration is kept in packaging/windows/signpath-artifact-configuration.xml.
+      - name: Sign the programs with SignPath
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          # A tag is signed with the release certificate; a manual trial only with the test one.
+          signing-policy-slug: ${{ github.event_name == 'push' && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ${{ runner.temp }}/signed
+
+      - name: Check the signed zip
+        env:
+          UNSIGNED_ZIP: ${{ steps.unsigned.outputs.zip }}
+        run: |
+          set -euo pipefail
+
+          signed_zip="$(ls "$RUNNER_TEMP"/signed/*.zip)"
+          test "$(echo "$signed_zip" | wc -l)" -eq 1
+          test "$(basename "$signed_zip")" = "$(basename "$UNSIGNED_ZIP")"
+
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            scripts/smoke_native_package.sh --signed "$signed_zip"
+          else
+            scripts/smoke_native_package.sh --signed-test "$signed_zip"
+          fi
+
+      # The SBOM does not change (it lists libraries, not the signatures); the sums are new.
+      - name: Write the new SHA256SUMS
+        id: signed
+        env:
+          UNSIGNED_FOLDER: ${{ steps.unsigned.outputs.folder }}
+        run: |
+          set -euo pipefail
+
+          folder="$RUNNER_TEMP/signed-package"
+          mkdir "$folder"
+          cp "$RUNNER_TEMP"/signed/*.zip "$folder/"
+          cp "$UNSIGNED_FOLDER"/*.cdx.json "$folder/"
+          (cd "$folder" && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
+          test "$(ls "$folder" | wc -l)" -eq 3
+
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the signed package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-taxbroker-windows-x86_64-${{ github.sha }}
+          path: ${{ steps.signed.outputs.folder }}/
+          if-no-files-found: error
+          # A release run reads it within the hour; a manual trial keeps it for the check by hand.
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 3 || 1 }}
+          compression-level: 0
+
   # Checks the packages that `production` built, attests every file (the three signing permissions
   # are only here, in a job that runs no built code) and hands the release folder to the next job.
+  # The Windows package is the signed one when `sign-windows` ran. A skipped signing job (the
+  # switch is off) is allowed; a failed or cancelled one (for example a timeout) stops the release.
   attest:
     name: Attest the packages
-    needs: [ci, production]
+    needs: [ci, production, sign-windows]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.ci.result == 'success' &&
+      needs.production.result == 'success' &&
+      (needs.sign-windows.result == 'success' ||
+      (vars.SIGN_WINDOWS != 'true' && needs.sign-windows.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    outputs:
+      signed_windows: ${{ steps.windows.outputs.signed }}
 
     permissions:
       contents: read
@@ -83,6 +225,37 @@ jobs:
         with:
           pattern: taxbroker-*
           path: ${{ runner.temp }}/packages
+
+      # The signed package (the zip, the SBOM and new sums) replaces the folder of the unsigned one.
+      - name: Download the signed Windows package
+        if: needs.sign-windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: signed-taxbroker-windows-x86_64-*
+          path: ${{ runner.temp }}/signed
+
+      - name: Use the signed Windows package
+        id: windows
+        env:
+          SIGN_RESULT: ${{ needs.sign-windows.result }}
+        run: |
+          set -euo pipefail
+
+          if [ "$SIGN_RESULT" != success ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          cd "$RUNNER_TEMP"
+          test "$(ls -d signed/signed-taxbroker-windows-x86_64-* | wc -l)" -eq 1
+
+          unsigned="$(ls -d packages/taxbroker-windows-x86_64-*)"
+          test "$(echo "$unsigned" | wc -l)" -eq 1
+
+          # Same folder name, so the checks below are the same for both cases.
+          rm -rf "$unsigned"
+          mv signed/signed-taxbroker-windows-x86_64-* "$unsigned"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Check the packages and write SHA256SUMS
         id: release
@@ -199,6 +372,7 @@ jobs:
   draft-release:
     name: Draft release
     needs: attest
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -224,10 +398,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SIGNED_WINDOWS: ${{ needs.attest.outputs.signed_windows }}
         run: |
           set -euo pipefail
 
-          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the README (Install on Linux, Windows and macOS) for the steps. The Windows and macOS packages are not signed yet: the README says what the first start shows."
+          if [ "$SIGNED_WINDOWS" = true ]; then
+            signing="The Windows programs are signed by SignPath Foundation (free code signing for open source by SignPath.io). The macOS app has no developer signature: the README says what the first start shows."
+          else
+            signing="The Windows and macOS packages are not signed: the README says what the first start shows."
+          fi
+
+          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the README (Install on Linux, Windows and macOS) for the steps. $signing"
 
           gh release create "$GITHUB_REF_NAME" \
             --draft \

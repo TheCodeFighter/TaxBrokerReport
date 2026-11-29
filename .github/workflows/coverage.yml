@@ -23,11 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: current
-            ref: ${{ github.event.pull_request.head.sha }}
-          - target: baseline
-            ref: ${{ github.event.pull_request.base.sha }}
+        target: [current, baseline]
 
     steps:
       - name: Checkout pull-request commit
@@ -35,13 +31,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: current
+          persist-credentials: false
 
       - name: Checkout base commit
         if: matrix.target == 'baseline'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ matrix.ref }}
+          ref: ${{ github.event.pull_request.base.sha }}
           path: baseline
+          persist-credentials: false
 
       - name: Load development image
         uses: ./current/.github/actions/load-dev-image

@@ -8,7 +8,7 @@ repo_root="$(cd -- "$script_dir/.." && pwd)"
 
 usage() {
     cat <<'EOF2'
-Usage: smoke_native_package.sh PACKAGE_FILE
+Usage: smoke_native_package.sh [--signed | --signed-test] PACKAGE_FILE
 
   Checks the package that packaging/windows/make_package.sh (a .zip) or
   packaging/macos/make_package.sh (a .dmg) made, on the system that built it (not in Docker):
@@ -23,26 +23,65 @@ Usage: smoke_native_package.sh PACKAGE_FILE
       -lint`, the version, the minimum macOS 11.0, the bundle id), the CPU of the programs
       (`lipo -archs`), and a stop by SIGTERM
 
+  --signed (a Windows zip only): both programs must also carry a valid Authenticode signature
+  by SignPath Foundation (`Get-AuthenticodeSignature`), as in a release. The macOS app is signed
+  ad hoc, so --signed with a dmg is an error.
+
+  --signed-test (a Windows zip only): the trial run, signed with SignPath's test certificate.
+  Both programs must carry a signature with a signer, but its status is not checked (Windows does
+  not trust a test certificate).
+
   The summary names every check that failed.
 EOF2
 }
 
-case "${1:-}" in
-    -h | --help)
-        usage
-        exit 0
-        ;;
-    "")
-        echo "PACKAGE_FILE is missing." >&2
-        usage >&2
-        exit 1
-        ;;
-esac
+signed=0
+package_file=""
 
-package_file="$1"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        --signed)
+            signed=1
+            ;;
+        --signed-test)
+            signed=2
+            ;;
+        -*)
+            echo "Unknown option: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            if [[ -n "$package_file" ]]; then
+                echo "Only one PACKAGE_FILE is allowed." >&2
+                usage >&2
+                exit 1
+            fi
+
+            package_file="$1"
+            ;;
+    esac
+
+    shift
+done
+
+if [[ -z "$package_file" ]]; then
+    echo "PACKAGE_FILE is missing." >&2
+    usage >&2
+    exit 1
+fi
 
 if [[ ! -f "$package_file" ]]; then
     echo "Not a file: $package_file" >&2
+    exit 1
+fi
+
+if [[ "$signed" -ne 0 && "$package_file" != *.zip ]]; then
+    echo "--signed and --signed-test check a Windows zip only (the macOS app is signed ad hoc)." >&2
     exit 1
 fi
 
@@ -126,7 +165,7 @@ native_path() {
 if [[ "$system" == "windows" ]]; then
     cpu="x86_64"
     expected_name="TaxBrokerReport-$version-windows-x86_64.zip"
-    cli_name="taxbroker.exe"
+    cli_name="taxbroker_console.exe"
     server_name="taxbroker_server.exe"
 else
     case "$(uname -m)" in
@@ -179,7 +218,7 @@ if [[ "$system" == "windows" ]]; then
     fi
 
     program_dir="$work/unpacked/TaxBrokerReport-$version-windows-x86_64"
-    expected_files="$(printf '%s\n' LICENSE.txt README.txt THIRD_PARTY_NOTICES.txt taxbroker.exe taxbroker_server.exe)"
+    expected_files="$(printf '%s\n' LICENSE.txt README.txt THIRD_PARTY_NOTICES.txt taxbroker_console.exe taxbroker_server.exe)"
 else
     mount_dir="$work/mount"
     mkdir -p "$mount_dir"
@@ -222,6 +261,34 @@ for program in "$cli" "$server"; do
         fail "$(basename -- "$program") --version"
     fi
 done
+
+# A release zip: both programs carry a valid Authenticode signature of SignPath Foundation. A trial
+# zip (--signed-test): a signature with a signer from the test certificate, whose status is
+# not trusted by Windows (never HashMismatch or NotSigned).
+if [[ "$signed" -ne 0 ]]; then
+    if [[ "$system" != "windows" ]]; then
+        echo "--signed and --signed-test need Windows (Authenticode)." >&2
+        exit 1
+    fi
+
+    for program in "$cli" "$server"; do
+        # The path goes through an environment variable, so a quote in it cannot break the command.
+        signature="$(TBR_SIG_PATH="$(native_path "$program")" MSYS2_ENV_CONV_EXCL="TBR_SIG_PATH" powershell.exe -NoProfile -Command \
+            "\$s = Get-AuthenticodeSignature -LiteralPath \$env:TBR_SIG_PATH; \$s.Status.ToString() + '|' + \$s.SignerCertificate.Subject" |
+            tr -d '\r' || true)"
+        status="${signature%%|*}"
+
+        signer="${signature#*|}"
+
+        if [[ "$signed" -eq 1 && "$status" == "Valid" && "$signature" == *"SignPath Foundation"* ]]; then
+            pass "$(basename -- "$program") is signed by SignPath Foundation (Authenticode Valid)"
+        elif [[ "$signed" -eq 2 && ( "$status" == "Valid" || "$status" == "UnknownError" || "$status" == "NotTrusted" ) && -n "$signer" ]]; then
+            pass "$(basename -- "$program") has a test signature (status $status)"
+        else
+            fail "$(basename -- "$program") signature: $signature"
+        fi
+    done
+fi
 
 # A report of the synthetic fixture equals the golden file, byte by byte. The program runs with a
 # new HOME and its own log file, so that its log does not go to the real folder of this computer
