@@ -52,8 +52,13 @@ The production image is a Clang Release build with `TAXBROKER_STATIC=ON` and
 packages (no debuggers, Valgrind, Cppcheck, lcov or libxml2) and builds only the two executables.
 The downloaded dependencies are kept in a BuildKit cache folder, so a local rebuild does not
 download them again (a fresh CI runner has an empty cache). `taxbroker` (the CLI) and
-`taxbroker_server` are linked fully static and stripped, so they run on any x86-64 Linux and
-the image needs no runtime libraries. `prod` also copies both binaries to `build/static`. The
+`taxbroker_server` are linked fully static and position independent (`-static-pie`, so ASLR moves
+the program) and stripped, so they run on any x86-64 Linux and the image needs no runtime
+libraries. Every Linux build (also the tests, Valgrind and coverage) is compiled with the
+hardening options in the top-level `CMakeLists.txt` (stack protector, `_GLIBCXX_ASSERTIONS`,
+`BIND_NOW`, no executable stack, and fortify level 3, which acts only in the optimized builds,
+not in the Debug test builds); the CI job `Production image` checks the
+result with `file` and `readelf`. `prod` also copies both binaries to `build/static`. The
 image and the CI artifact ship `LICENSE` and `THIRD_PARTY_NOTICES.txt` (the licences of the
 code linked into the binaries) next to them.
 

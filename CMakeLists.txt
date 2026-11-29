@@ -56,6 +56,25 @@ if(TAXBROKER_BUILD_FUZZERS)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # OpenSSF hardening flags. Linux only: the linker flags are GNU ld/lld options.
+    # Alpine already sets stack protector, clash protection and RELRO; named here anyway.
+    # No -fcf-protection: musl and libstdc++.a lack CET, so nothing would be protected.
+    add_compile_options(-fstack-protector-strong -fstack-clash-protection)
+    add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    # Alpine defines _FORTIFY_SOURCE=2, so undefine it first (-Werror fails on a redefinition).
+    # One call, because add_compile_definitions would put -D before -U on the command line.
+    # The fortify headers act only when optimizing, so not in Debug builds (and glibc warns, which
+    # -Werror turns into an error, when fortify is on without optimization).
+    # Not for fuzzers: ASan checks the same calls.
+    if(NOT TAXBROKER_BUILD_FUZZERS)
+        add_compile_options("$<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE>"
+                            "$<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>")
+    endif()
+    # Relocations resolved at start and read-only; non-executable stack.
+    add_link_options(LINKER:-z,relro,-z,now LINKER:-z,noexecstack)
+endif()
+
 if(BUILD_LEGACY_GUI)
     add_subdirectory(legacy-QT-GUI)
 endif()
