@@ -153,13 +153,26 @@ endif()
 include(FetchContent)
 
 # The static release executables contain these dependencies: when one is added or its version
-# changes, update THIRD_PARTY_NOTICES.txt.
+# changes, update THIRD_PARTY_NOTICES.txt, packaging/sbom.cdx.json.in and scripts/check_sbom.sh.
 find_package(Boost CONFIG REQUIRED)
+
+# Every download is pinned by a SHA-256 hash. The versions are variables so that the SBOM template
+# (packaging/sbom.cdx.json.in) reads them from here. A new hash must come from the release file,
+# never from a download that failed the old one.
+set(TBR_SPDLOG_VERSION 1.15.3)
+set(TBR_CSV_PARSER_VERSION 2.5.2)
+set(TBR_NLOHMANN_JSON_VERSION 3.12.0)
+set(TBR_PUGIXML_VERSION 1.16)
+set(TBR_SPDLOG_SHA256 15a04e69c222eb6c01094b5c7ff8a249b36bb22788d72519646fb85feb267e67)
+set(TBR_CSV_PARSER_SHA256 d28b5d474e4d46c0b04348f6b1ba11dd9212de10dd2231161888fd9d38254ed1)
+set(TBR_NLOHMANN_JSON_SHA256 42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa)
+set(TBR_PUGIXML_SHA256 4cee1ca4aad395170f4c7a07824f3bdd41f28316c6e1e1090a1425b278ec0b4b)
 
 FetchContent_Declare(
     spdlog
-    GIT_REPOSITORY https://github.com/gabime/spdlog.git
-    GIT_TAG v1.15.3
+    URL https://github.com/gabime/spdlog/archive/refs/tags/v${TBR_SPDLOG_VERSION}.tar.gz
+    URL_HASH SHA256=${TBR_SPDLOG_SHA256}
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
 # The log file is opened close-on-exec, so the browser that the server starts does not keep it.
@@ -169,8 +182,8 @@ FetchContent_MakeAvailable(spdlog)
 
 FetchContent_Declare(
     csv_parser
-    URL https://github.com/vincentlaucsb/csv-parser/releases/download/2.5.2/csv.hpp
-    URL_HASH SHA256=d28b5d474e4d46c0b04348f6b1ba11dd9212de10dd2231161888fd9d38254ed1
+    URL https://github.com/vincentlaucsb/csv-parser/releases/download/${TBR_CSV_PARSER_VERSION}/csv.hpp
+    URL_HASH SHA256=${TBR_CSV_PARSER_SHA256}
     DOWNLOAD_NO_EXTRACT TRUE
     SOURCE_SUBDIR no-cmake-project
 )
@@ -181,8 +194,8 @@ set(CSV_PARSER_INCLUDE_DIR "${csv_parser_SOURCE_DIR}")
 
 FetchContent_Declare(
     nlohmann_json
-    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    URL https://github.com/nlohmann/json/releases/download/v${TBR_NLOHMANN_JSON_VERSION}/json.tar.xz
+    URL_HASH SHA256=${TBR_NLOHMANN_JSON_SHA256}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
@@ -191,12 +204,111 @@ FetchContent_MakeAvailable(nlohmann_json)
 
 FetchContent_Declare(
     pugixml
-    URL https://github.com/zeux/pugixml/releases/download/v1.16/pugixml-1.16.tar.gz
-    URL_HASH SHA256=4cee1ca4aad395170f4c7a07824f3bdd41f28316c6e1e1090a1425b278ec0b4b
+    URL https://github.com/zeux/pugixml/releases/download/v${TBR_PUGIXML_VERSION}/pugixml-${TBR_PUGIXML_VERSION}.tar.gz
+    URL_HASH SHA256=${TBR_PUGIXML_SHA256}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
 FetchContent_MakeAvailable(pugixml)
+
+# The SBOM (CycloneDX) of the programs of this build: the libraries inside them with the versions
+# and hashes named above. It is written to the build folder and shipped next to each package
+# (scripts/check_sbom.sh checks it against THIRD_PARTY_NOTICES.txt). Nothing in it changes between
+# two configures of the same sources, so the packages stay reproducible.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(TBR_SBOM_OS linux)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    set(TBR_SBOM_OS windows)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(TBR_SBOM_OS macos)
+else()
+    string(TOLOWER "${CMAKE_SYSTEM_NAME}" TBR_SBOM_OS)
+endif()
+
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" TBR_SBOM_CPU)
+
+if(TBR_SBOM_CPU MATCHES "^(amd64|x64)$")
+    set(TBR_SBOM_CPU x86_64)
+elseif(TBR_SBOM_CPU STREQUAL "arm64" AND TBR_SBOM_OS STREQUAL "linux")
+    set(TBR_SBOM_CPU aarch64)
+elseif(TBR_SBOM_CPU STREQUAL "aarch64" AND TBR_SBOM_OS STREQUAL "macos")
+    set(TBR_SBOM_CPU arm64)
+endif()
+
+set(TBR_SBOM_PLATFORM "${TBR_SBOM_OS}-${TBR_SBOM_CPU}")
+
+# Package URLs (the `@` before a version cannot be written in the template, where `@` marks a
+# variable).
+set(TBR_PURL_TAXBROKER "pkg:github/TheCodeFighter/TaxBrokerReport@v${PROJECT_VERSION}")
+set(TBR_PURL_SPDLOG "pkg:github/gabime/spdlog@v${TBR_SPDLOG_VERSION}")
+set(TBR_PURL_CSV_PARSER "pkg:github/vincentlaucsb/csv-parser@${TBR_CSV_PARSER_VERSION}")
+set(TBR_PURL_NLOHMANN_JSON "pkg:github/nlohmann/json@v${TBR_NLOHMANN_JSON_VERSION}")
+set(TBR_PURL_PUGIXML "pkg:github/zeux/pugixml@v${TBR_PUGIXML_VERSION}")
+set(TBR_PURL_BOOST "pkg:generic/boost@${Boost_VERSION}")
+
+# Preact is bundled from the frontend lock file; its integrity there is a base64 SHA-512.
+file(READ "${CMAKE_SOURCE_DIR}/frontend/package-lock.json" TBR_FRONTEND_LOCK)
+string(JSON TBR_PREACT_VERSION GET "${TBR_FRONTEND_LOCK}" packages node_modules/preact version)
+string(JSON TBR_PREACT_INTEGRITY GET "${TBR_FRONTEND_LOCK}" packages node_modules/preact integrity)
+set(TBR_PURL_PREACT "pkg:npm/preact@${TBR_PREACT_VERSION}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/frontend/package-lock.json")
+
+# The runtime inside the program: the Linux programs are static (musl and the GCC runtime
+# libraries), the Windows programs link the Microsoft runtime statically, the macOS programs use
+# the system libraries (nothing of them is in the package).
+set(TBR_SBOM_RUNTIME_COMPONENTS "")
+
+if(TBR_SBOM_OS STREQUAL "linux")
+    # Alpine's ldd prints "musl libc (<cpu>)" and "Version <x.y.z>" on the error output. A glibc
+    # system prints neither, so a native build there has no runtime component.
+    execute_process(COMMAND ldd --version
+        OUTPUT_VARIABLE TBR_LDD_OUTPUT ERROR_VARIABLE TBR_LDD_ERROR RESULT_VARIABLE TBR_LDD_RESULT
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE)
+
+    if(TBR_LDD_ERROR MATCHES "musl libc.*Version ([0-9]+\\.[0-9]+\\.[0-9]+)")
+        set(TBR_MUSL_VERSION "${CMAKE_MATCH_1}")
+        string(APPEND TBR_SBOM_RUNTIME_COMPONENTS ",
+    {
+      \"type\": \"library\",
+      \"bom-ref\": \"musl\",
+      \"name\": \"musl\",
+      \"version\": \"${TBR_MUSL_VERSION}\",
+      \"licenses\": [{ \"license\": { \"id\": \"MIT\" } }],
+      \"purl\": \"pkg:generic/musl@${TBR_MUSL_VERSION}\"
+    }")
+    endif()
+
+    # The folder of libgcc.a is named after the GCC version (the build uses Clang with the GCC
+    # runtime libraries).
+    execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libgcc.a
+        OUTPUT_VARIABLE TBR_LIBGCC_PATH OUTPUT_STRIP_TRAILING_WHITESPACE)
+
+    if(TBR_LIBGCC_PATH MATCHES "/gcc/[^/]+/([0-9]+\\.[0-9]+\\.[0-9]+)/")
+        set(TBR_GCC_RUNTIME_VERSION "${CMAKE_MATCH_1}")
+        string(APPEND TBR_SBOM_RUNTIME_COMPONENTS ",
+    {
+      \"type\": \"library\",
+      \"bom-ref\": \"gcc-runtime\",
+      \"name\": \"gcc-runtime\",
+      \"version\": \"${TBR_GCC_RUNTIME_VERSION}\",
+      \"licenses\": [{ \"expression\": \"GPL-3.0-or-later WITH GCC-exception-3.1\" }],
+      \"purl\": \"pkg:generic/gcc-runtime@${TBR_GCC_RUNTIME_VERSION}\"
+    }")
+    endif()
+elseif(TBR_SBOM_OS STREQUAL "windows")
+    string(APPEND TBR_SBOM_RUNTIME_COMPONENTS ",
+    {
+      \"type\": \"library\",
+      \"bom-ref\": \"msvc-runtime\",
+      \"name\": \"msvc-runtime\",
+      \"version\": \"${CMAKE_CXX_COMPILER_VERSION}\",
+      \"purl\": \"pkg:generic/msvc-runtime@${CMAKE_CXX_COMPILER_VERSION}\"
+    }")
+endif()
+
+configure_file("${CMAKE_SOURCE_DIR}/packaging/sbom.cdx.json.in"
+    "${CMAKE_BINARY_DIR}/taxbroker.cdx.json" @ONLY)
 
 enable_testing()
 

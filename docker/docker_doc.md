@@ -150,7 +150,10 @@ the static `build/static/taxbroker_server` (see "Browser tests" in `docs/develop
 ## CI
 
 The `CI` workflow (`.github/workflows/ci.yml`) builds the dev image and the Debug backend once per
-run. Later jobs load them and compile nothing:
+run. Later jobs load them and compile nothing. The other jobs are reusable workflows, one file for
+each purpose (`tests.yml`, `analysis.yml`, `native.yml`, `checks.yml`, `coverage.yml`), called from
+`ci.yml` so that the whole CI stays one run; the check of a called job is named `<calling job> /
+<job>` (for example `Analysis / Valgrind`). The names are in `docs/development.md`.
 
 ```text
 Dev image ─┬─ Development build ─┬─ Required tests   (test.sh --reuse-build)
@@ -186,7 +189,8 @@ Production image (Windows x86_64), (macOS arm64), (macOS x86_64): their own Rele
   workflow change; a push
   to `main` always runs it. The job always reports a result (it succeeds when the steps are
   skipped), so it is a required check like the others.
-- The `Browser tests` job (workflow `Production`) needs the two Linux `Production image` jobs. It
+- The `Browser tests / Chromium` job (the workflow `browser-tests.yml`, called by `Production`)
+  needs the two Linux `Production image` jobs. It
   builds the dev image (`build.sh image`; the `Dev image` artifact belongs to the `CI` run) and the
   `e2e` image on top of it, takes the static binaries that `Production image (Linux x86_64)`
   saved as the artifact `static-binaries` (one day), and runs `scripts/e2e.sh --reuse-build`. A pull request runs

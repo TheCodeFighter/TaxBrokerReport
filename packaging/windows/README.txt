@@ -21,6 +21,8 @@ Zagon
      (SmartScreen), ker program še nima podpisa izdajatelja. Kliknite »Več informacij« in nato
      »Vseeno zaženi«. Pred tem preverite, da ste datoteko prenesli z uradne strani projekta in
      da se njen SHA256 ujema z datoteko SHA256SUMS (ukaz: certutil -hashfile ime.zip SHA256).
+     Da je datoteko res zgradil ta projekt, preveri: gh attestation verify ime.zip
+     --repo TheCodeFighter/TaxBrokerReport
 
 Izklop
   Gumb »Izklopi program« v strani ali zaprtje črnega okna. Program se izklopi tudi sam: 10 sekund
@@ -66,7 +68,8 @@ Start
      (SmartScreen), because the program has no publisher signature yet. Click "More info" and
      then "Run anyway". Before that, check that you downloaded the file from the project's own
      page and that its SHA256 equals the one in SHA256SUMS (command:
-     certutil -hashfile name.zip SHA256).
+     certutil -hashfile name.zip SHA256). To check that this project built the file, run:
+     gh attestation verify name.zip --repo TheCodeFighter/TaxBrokerReport
 
 Stop
   The "Quit the program" button in the page, or closing the black window. The program also stops

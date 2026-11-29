@@ -23,14 +23,29 @@ also takes files: `scripts/format.sh [--check] [--] FILE...` (paths from the rep
 The `CI` GitHub Actions workflow runs on every pull request to `main` and after changes reach
 `main`. It builds the development image once and compiles the Debug backend once. The tests,
 Valgrind and Cppcheck jobs load that build and compile nothing, so the failing category stays
-visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md). The
-`main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Required
-tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic parser)**, **Fuzz (IBKR parser)**,
-**Format check**, **Frontend**, **Coverage (current)**, **Coverage (baseline)** and **Coverage**
-(the `CI` workflow), and **Production image (Linux x86_64)** and **Browser tests** (the
-`Production` workflow, see "Packages" below). **Required
-issue reference** is a separate workflow; it requires the pull request's `Related issue` section
-to contain an issue reference or exactly `N/A`.
+visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md).
+
+The workflows are split by purpose, as reusable workflows that the entry workflows call, so one
+push is still one run with one dev image and one build tree: `ci.yml` (the entry: `Dev image` and
+`Development build`) calls `tests.yml`, `analysis.yml` (Valgrind, Cppcheck), `native.yml` (the
+Windows and macOS development builds, the host script tests), `checks.yml` (fuzzing, format,
+frontend) and `coverage.yml`; `production.yml` (the entry: the packages) calls `browser-tests.yml`.
+A called job's check is named `<calling job> / <job>`. The `main` ruleset **Required CI checks**
+requires these:
+
+| Check | Workflow |
+| --- | --- |
+| **Dev image**, **Development build** | `ci.yml` |
+| **Tests / Required tests** | `tests.yml` |
+| **Analysis / Valgrind**, **Analysis / Cppcheck** | `analysis.yml` |
+| **Checks / Fuzz (Trade Republic parser)**, **Checks / Fuzz (IBKR parser)**, **Checks / Format check**, **Checks / Frontend** | `checks.yml` |
+| **Coverage / Coverage (current)**, **Coverage / Coverage (baseline)**, **Coverage / Coverage** | `coverage.yml` |
+| **Production image (Linux x86_64)**, **Browser tests / Chromium** | `production.yml`, `browser-tests.yml` (see "Packages" below) |
+
+The other called jobs are not required: `Analysis / Valgrind (<part>)`, `Native / Development
+build (<platform>)` and `Native / Host scripts (<os>)`. **Required issue reference** is a separate
+workflow; it requires the pull request's `Related issue` section to contain an issue reference or
+exactly `N/A`.
 
 ## Build scripts
 
@@ -158,22 +173,23 @@ again after `scripts/build.sh image`.
 ## Release package (Linux)
 
 `packaging/linux/` and `docker/Dockerfile` (stage `package`) make three Linux x86-64 packages from
-the two static binaries of the production image, plus `SHA256SUMS`:
+the two static binaries of the production image, plus the SBOM and `SHA256SUMS`:
 
 ```sh
-scripts/package.sh                      # makes the four files in build/package
+scripts/package.sh                      # makes the five files in build/package
 scripts/smoke_package.sh build/package  # checks them (Docker, curl and tar are needed)
 ```
 
 The output is always in `build/package/` of the checkout (the folder is emptied at every run;
 `build/` is ignored by git). The packages are of the CPU of the computer that runs the script (the
-image is built there, natively; no emulation). After a run it holds exactly these four files,
+image is built there, natively; no emulation). After a run it holds exactly these five files,
 with the version of `CMakeLists.txt` in the names:
 
 ```text
 build/package/taxbroker-2.0.0-linux-x86_64.tar.gz
 build/package/taxbroker_2.0.0_amd64.deb
 build/package/TaxBrokerReport-2.0.0-x86_64.AppImage
+build/package/taxbroker-2.0.0-linux-x86_64.cdx.json
 build/package/SHA256SUMS
 ```
 
@@ -213,7 +229,7 @@ the folder listing when it ends.
   `.github/workflows/production.yml` (`Production`). It runs on every pull request and every push
   to `main`, next to `CI`, and can be started by hand on any branch (Actions, `Production`, `Run
   workflow`); the release workflow calls it too. Its checks are named `Production image
-  (<platform>)` and `Browser tests`. One run page lists the five package artifacts (30 days, every run, pull requests too):
+  (<platform>)` and `Browser tests / Chromium` (the file `browser-tests.yml`, called after the Linux jobs). One run page lists the five package artifacts (30 days, every run, pull requests too):
   `taxbroker-linux-x86_64-<commit>`, `taxbroker-linux-aarch64-<commit>`,
   `taxbroker-windows-x86_64-<commit>`, `taxbroker-macos-arm64-<commit>` and
   `taxbroker-macos-x86_64-<commit>`, each with its `SHA256SUMS`. The tests and packages of each
@@ -221,8 +237,8 @@ the folder listing when it ends.
 
   | Job | Linux x86-64 | Linux arm64 | Windows x86-64 | macOS arm64 | macOS x86-64 |
   | --- | --- | --- | --- | --- | --- |
-  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | no | `Development build (Windows x86_64)` | `Development build (macOS arm64)` | `Development build (macOS x86_64)` |
-  | Integration tests (Debug) | `Required tests` | no | `Development build (Windows x86_64)` | `Development build (macOS arm64)` | `Development build (macOS x86_64)` |
+  | Debug build, unit and boundary tests | `Tests / Required tests` (unit), `Development build` (boundary) | no | `Native / Development build (Windows x86_64)` | `Native / Development build (macOS arm64)` | `Native / Development build (macOS x86_64)` |
+  | Integration tests (Debug) | `Tests / Required tests` | no | `Native / Development build (Windows x86_64)` | `Native / Development build (macOS arm64)` | `Native / Development build (macOS x86_64)` |
   | Release build, unit and integration tests | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Production image (Windows x86_64)` | `Production image (macOS arm64)` | `Production image (macOS x86_64)` |
   | Package, smoke test, artifact | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Production image (Windows x86_64)` | `Production image (macOS arm64)` | `Production image (macOS x86_64)` |
   | Parse pool measurement (by hand) | `scripts/profile.sh` (Docker) | no | `Parse pool (Windows x86_64)` | `Parse pool (macOS arm64)` | `Parse pool (macOS x86_64)` |
@@ -242,7 +258,7 @@ the folder listing when it ends.
   optimized code with the hardening options and the real frontend, which the Debug jobs do not
   test), makes the packages with `scripts/package.sh` and checks them with
   `scripts/smoke_package.sh`. The static binaries for the browser tests are x86-64 only; the
-  `Browser tests` job of `Production` waits for the two Linux jobs, not for Windows and macOS,
+  `Browser tests / Chromium` job of `Production` waits for the two Linux jobs, not for Windows and macOS,
   and builds the dev image and the browser test image itself (`CI` does not share its dev image
   with another workflow). There is no Debug build on Linux arm64: its Release build runs the same unit and integration tests.
 - **Windows and macOS packages.** The job `Frontend files` (`frontend`) builds the four
@@ -272,10 +288,29 @@ the folder listing when it ends.
   the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI and the `Production`
   workflow in parallel (both `workflow_call`; the coverage jobs run on pull requests only), and
   makes a draft GitHub Release from the packages that `Production` built and checked: nine package files (Linux
-  x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files) and one
-  `SHA256SUMS` over them, written after every artifact's own sums were checked. The workflow
-  publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the
+  x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files), five
+  SBOM files (one per platform) and one `SHA256SUMS` over the 14, written after every artifact's
+  own sums were checked. The workflow publishes nothing: the maintainer publishes the draft in
+  GitHub. The artifact download drops the
   executable bit of the AppImage, so the README tells users to `chmod +x` it.
+- **Supply chain.** Every download of a build is pinned by a hash that cannot move: the Alpine
+  base image by the digest of its multi-arch index (every `FROM` in `docker/Dockerfile`;
+  Dependabot raises the tag and the digest together), spdlog, csv-parser, nlohmann_json, pugixml
+  and GoogleTest by `URL` + `URL_HASH` (the library versions and hashes are variables at the top
+  of the dependency part of `CMakeLists.txt`), lcov and the AppImage runtime by SHA-256 in the
+  Dockerfile. The CMake configure writes the SBOM (CycloneDX 1.6, `packaging/sbom.cdx.json.in`,
+  `taxbroker.cdx.json` in the build folder; no timestamp or serial number, so it is reproducible):
+  the libraries with versions, licences and hashes, and the musl and GCC runtime (Linux) or the
+  static Microsoft runtime (Windows). It ships next to each package as
+  `taxbroker-<version>-<platform>.cdx.json` and is in that platform's `SHA256SUMS`.
+  `scripts/check_sbom.sh` (needs `jq`; tested by `tests/scripts/sbom_check_test.sh`) runs in every
+  `Production` job and compares the SBOM with `THIRD_PARTY_NOTICES.txt`, so a changed library
+  version must be changed in the notices, the CMake variable and the script's table together. On
+  a tag, the `attest` job of `release.yml` (the only job with `id-token`, `attestations` and
+  `artifact-metadata` write permissions; it runs no built code) attests the provenance of all 14
+  files and the SBOM of each platform on its packages (`actions/attest`); the draft is made from
+  the files it attested. `gh attestation verify <file> --repo TheCodeFighter/TaxBrokerReport`
+  checks one. Pull request and `main` runs make no attestation.
 - **The server stops** by itself (3 minutes without a login, 60 minutes without use, 10 seconds
   after the last browser tab closed; the last one only for a native start, not in Docker), from the
   "Quit the program" button (`POST /api/quit`), and on SIGINT, SIGTERM and SIGHUP; see R21 and R22
@@ -484,7 +519,7 @@ Docker compiles only the Linux code, so the Windows and macOS branches (the secu
 `BCryptGenRandom`, `getentropy`) and MSVC itself would never be built without them.
 
 The `Development build (Windows x86_64)`, `Development build (macOS arm64)` and `Development build
-(macOS x86_64)` jobs of `ci.yml` build the backend without
+(macOS x86_64)` jobs of `native.yml` build the backend without
 Docker and run the tests. The runner labels are fixed (`windows-2022` with MSVC, `macos-26` with
 AppleClang on arm64) and are raised by hand: a `latest` label moves to a new image without notice.
 

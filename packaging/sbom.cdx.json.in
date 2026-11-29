@@ -1,0 +1,71 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "taxbroker",
+      "name": "TaxBrokerReport",
+      "version": "@PROJECT_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_TAXBROKER@",
+      "properties": [{ "name": "taxbroker:platform", "value": "@TBR_SBOM_PLATFORM@" }]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "spdlog",
+      "name": "spdlog",
+      "version": "@TBR_SPDLOG_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_SPDLOG@",
+      "hashes": [{ "alg": "SHA-256", "content": "@TBR_SPDLOG_SHA256@" }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "csv-parser",
+      "name": "csv-parser",
+      "version": "@TBR_CSV_PARSER_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_CSV_PARSER@",
+      "hashes": [{ "alg": "SHA-256", "content": "@TBR_CSV_PARSER_SHA256@" }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "nlohmann_json",
+      "name": "nlohmann_json",
+      "version": "@TBR_NLOHMANN_JSON_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_NLOHMANN_JSON@",
+      "hashes": [{ "alg": "SHA-256", "content": "@TBR_NLOHMANN_JSON_SHA256@" }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pugixml",
+      "name": "pugixml",
+      "version": "@TBR_PUGIXML_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_PUGIXML@",
+      "hashes": [{ "alg": "SHA-256", "content": "@TBR_PUGIXML_SHA256@" }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "boost",
+      "name": "Boost",
+      "version": "@Boost_VERSION@",
+      "licenses": [{ "license": { "id": "BSL-1.0" } }],
+      "purl": "@TBR_PURL_BOOST@"
+    },
+    {
+      "type": "library",
+      "bom-ref": "preact",
+      "name": "Preact",
+      "version": "@TBR_PREACT_VERSION@",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "purl": "@TBR_PURL_PREACT@",
+      "properties": [{ "name": "npm:integrity", "value": "@TBR_PREACT_INTEGRITY@" }]
+    }@TBR_SBOM_RUNTIME_COMPONENTS@
+  ]
+}

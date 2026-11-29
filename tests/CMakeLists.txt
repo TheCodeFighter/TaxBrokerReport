@@ -8,8 +8,9 @@ set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "${TBR_TEST_COMPILE_OPTIONS}")
 include(FetchContent)
 FetchContent_Declare(
   googletest
-  GIT_REPOSITORY https://github.com/google/googletest.git
-  GIT_TAG        v1.18.0
+  URL      https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
+  URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 # For Windows: GoogleTest uses the static C runtime of the project (set in the root CMakeLists.txt),
 # so it must not be forced to the shared one.

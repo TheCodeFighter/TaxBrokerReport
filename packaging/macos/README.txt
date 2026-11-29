@@ -24,6 +24,8 @@ Namestitev in zagon
      (»Open Anyway«), potem vnesite geslo. V macOS 11 do 14: z desnim klikom na program izberite
      »Odpri« in znova »Odpri«. Pred tem preverite, da ste datoteko prenesli z uradne strani
      projekta in da se njen SHA256 ujema z datoteko SHA256SUMS (ukaz: shasum -a 256 ime.dmg).
+     Da je datoteko res zgradil ta projekt, preveri: gh attestation verify ime.dmg
+     --repo TheCodeFighter/TaxBrokerReport
 
 Izklop
   Gumb »Izklopi program« v strani. Program se izklopi tudi sam: 10 sekund po zaprtju zadnjega
@@ -73,7 +75,9 @@ Install and start
      open System Settings → Privacy & Security, scroll to "Security" and click "Open Anyway",
      then enter your password. On macOS 11 to 14: right-click the program, choose "Open" and
      "Open" again. Before that, check that you downloaded the file from the project's own page
-     and that its SHA256 equals the one in SHA256SUMS (command: shasum -a 256 name.dmg).
+     and that its SHA256 equals the one in SHA256SUMS (command: shasum -a 256 name.dmg). To check
+     that this project built the file, run:
+     gh attestation verify name.dmg --repo TheCodeFighter/TaxBrokerReport
 
 Stop
   The "Quit the program" button in the page. The program also stops by itself: 10 seconds after

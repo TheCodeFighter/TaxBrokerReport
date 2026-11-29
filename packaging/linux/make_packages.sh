@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Makes the three Linux packages and SHA256SUMS from the two static binaries. It runs inside the
-# package image (docker/Dockerfile, stage `package`; scripts/package.sh runs it) with the inputs
-# in /package and writes the four files to /out, which must be an empty folder.
+# Makes the three Linux packages, the SBOM and SHA256SUMS from the two static binaries. It runs
+# inside the package image (docker/Dockerfile, stage `package`; scripts/package.sh runs it) with
+# the inputs in /package and writes the five files to /out, which must be an empty folder.
 #
 # The files are made reproducible: SOURCE_DATE_EPOCH (the time of the last commit) is the time of
 # every file, the owner is root, the order is sorted, gzip stores no name or time.
@@ -48,6 +48,7 @@ esac
 tar_name="taxbroker-$version-linux-$cpu.tar.gz"
 deb_name="taxbroker_${version}_${deb_arch}.deb"
 appimage_name="TaxBrokerReport-$version-$cpu.AppImage"
+sbom_name="taxbroker-$version-linux-$cpu.cdx.json"
 
 # Sets the time of everything under a folder to the source date (the folder too).
 set_times() {
@@ -130,5 +131,9 @@ chmod 0755 "$output/$appimage_name"
 desktop-file-validate "$deb/usr/share/applications/taxbroker.desktop"
 desktop-file-validate "$appdir/taxbroker.desktop"
 
-(cd "$output" && sha256sum "$tar_name" "$deb_name" "$appimage_name" >SHA256SUMS)
-echo "Made $tar_name, $deb_name, $appimage_name and SHA256SUMS in $output."
+# The SBOM of the programs (the libraries inside them) goes next to the packages, not into them.
+install -m 0644 "$input/taxbroker.cdx.json" "$output/$sbom_name"
+touch -d "@$SOURCE_DATE_EPOCH" "$output/$sbom_name"
+
+(cd "$output" && sha256sum "$tar_name" "$deb_name" "$appimage_name" "$sbom_name" >SHA256SUMS)
+echo "Made $tar_name, $deb_name, $appimage_name, $sbom_name and SHA256SUMS in $output."

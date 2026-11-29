@@ -19,7 +19,8 @@ Usage: package.sh
               taxbroker_<version>_arm64.deb
               TaxBrokerReport-<version>-aarch64.AppImage
 
-    and SHA256SUMS
+    and the SBOM of the CPU (taxbroker-<version>-linux-<cpu>.cdx.json: the libraries inside the
+    programs) and SHA256SUMS
 
   The static binaries come from the production image (the builder stage of docker/Dockerfile),
   so a source change builds the whole application again; run it after scripts/build.sh prod to

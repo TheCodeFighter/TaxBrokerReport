@@ -349,10 +349,22 @@ jobs:
       - name: Check the package
         shell: bash
         run: |
-          # The zip or the dmg, not the SHA256SUMS file.
+          # The zip or the dmg, not the SBOM or the SHA256SUMS file.
           package="$(find build/package-files -maxdepth 1 -type f \( -name '*.zip' -o -name '*.dmg' \))"
           test -n "$package"
           scripts/smoke_native_package.sh "$package"
+
+      # The SBOM (the libraries inside the programs) goes next to the package, not into it. It is
+      # checked against THIRD_PARTY_NOTICES.txt.
+      - name: Add and check the SBOM
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          version="$(sed -n 's/^project(TaxBrokerReport VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          cp build/package/taxbroker.cdx.json "build/package-files/taxbroker-$version-$PLATFORM.cdx.json"
+          scripts/check_sbom.sh "build/package-files/taxbroker-$version-$PLATFORM.cdx.json" \
+              THIRD_PARTY_NOTICES.txt "$version"
 
       - name: Write SHA256SUMS
         shell: bash
@@ -360,10 +372,10 @@ jobs:
           cd build/package-files
 
           if [[ "$RUNNER_OS" == Windows ]]; then
-              sha256sum -- *.zip > SHA256SUMS
+              sha256sum -- *.zip *.cdx.json > SHA256SUMS
               sha256sum -c SHA256SUMS
           else
-              shasum -a 256 -- *.dmg > SHA256SUMS
+              shasum -a 256 -- *.dmg *.cdx.json > SHA256SUMS
               shasum -a 256 -c SHA256SUMS
           fi
 
@@ -458,6 +470,14 @@ jobs:
       - name: Check the Linux packages
         run: scripts/smoke_package.sh build/package
 
+      # The SBOM that the CMake configure wrote must agree with THIRD_PARTY_NOTICES.txt (the
+      # versions of the libraries inside the static programs).
+      - name: Check the SBOM
+        run: |
+          version="$(sed -n 's/^project(TaxBrokerReport VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          scripts/check_sbom.sh "build/package/taxbroker-$version-linux-${{ matrix.cpu }}.cdx.json" \
+              THIRD_PARTY_NOTICES.txt "$version"
+
       # The browser tests job runs these same binaries (x86-64 only). The tar archive keeps the
       # executable bits.
       - name: Save the static binaries for the browser tests
@@ -490,83 +510,12 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-  # The browser tests (frontend/e2e): Chromium drives the page against the static
-  # taxbroker_server of the Linux x86-64 job. They run in the e2e image (the dev image plus
-  # Chromium), which this job builds itself: the dev image is not shared with the `CI` workflow. A
-  # pull request runs the steps only when a file that the page, the server or the tests depend on changes; a push to
-  # main always runs them. The job itself always runs and reports success when the steps are
-  # skipped, so the main-branch protection rule can require it.
+  # The browser tests are a reusable workflow (browser-tests.yml) in this same run, so they get the
+  # static binaries of the Linux x86-64 job. The static binaries come from that job; a failed arm64
+  # job does not hide the browser tests (a failed x86-64 job does: the download finds no binaries).
+  # The check is named `Browser tests / <job name>`.
   browser-tests:
-    # Keep this name stable: the main-branch protection rule should require this check.
     name: Browser tests
     needs: linux
-    # The static binaries come from the Linux x86-64 job; a failed arm64 job does not hide the
-    # browser tests (a failed x86-64 job does: the download finds no binaries).
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Check for related changes
-        id: changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-              exit 0
-          fi
-
-          watched='^(frontend/.*|src/.*|include/.*|resources/.*|docker/.*|CMakeLists\.txt'
-          watched+='|scripts/(e2e|build|lib|frontend)\.sh|tests/test_data/manual/.*'
-          watched+='|\.github/(workflows/production\.yml|actions/.*))$'
-
-          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-              echo "Skipped: no change that the browser tests depend on."
-              echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build the development image
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/build.sh image
-
-      - name: Build the browser test image
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/build.sh e2e-image
-
-      - name: Download the static binaries
-        if: steps.changes.outputs.run == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: static-binaries
-          path: ${{ runner.temp }}/static-binaries
-
-      - name: Unpack the static binaries
-        if: steps.changes.outputs.run == 'true'
-        run: |
-          mkdir -p build/static
-          tar -C build/static -xf "$RUNNER_TEMP/static-binaries/static-binaries.tar"
-
-      - name: Install the frontend packages
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/frontend.sh install
-
-      - name: Run the browser tests
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/e2e.sh --reuse-build
-
-      - name: Upload the screenshots of failed tests
-        if: failure() && steps.changes.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: browser-test-screenshots
-          path: runtime/e2e/
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/browser-tests.yml

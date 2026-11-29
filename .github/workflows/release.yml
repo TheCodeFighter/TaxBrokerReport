@@ -4,7 +4,9 @@ name: Release
 # format and frontend; the coverage jobs run on pull requests only) and the `Production` workflow
 # (the Release builds, the packages of every platform and the browser tests) in parallel, and then
 # leaves the packages that the second built and checked (Linux x86-64 and arm64, Windows x86-64,
-# macOS Apple Silicon and Intel) in a DRAFT GitHub Release. Nothing is
+# macOS Apple Silicon and Intel) and an SBOM for each platform in a DRAFT GitHub Release. The
+# `attest` job first attests every file (build provenance, and the SBOM on the packages of its
+# platform), so `gh attestation verify` shows that this repository built it. Nothing is
 # published: the maintainer reads the draft in GitHub (Releases) and publishes it by hand. The tag
 # must be `v` plus the version of CMakeLists.txt, so the footer of the application shows exactly
 # the released version.
@@ -58,14 +60,19 @@ jobs:
     permissions:
       contents: read
 
-  draft-release:
-    name: Draft release
+  # Checks the packages that `production` built, attests every file (the three signing permissions
+  # are only here, in a job that runs no built code) and hands the release folder to the next job.
+  attest:
+    name: Attest the packages
     needs: [ci, production]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     permissions:
-      contents: write
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
 
     steps:
       # The packages are the artifacts of the `Production` workflow above (Linux x86-64 and
@@ -78,10 +85,12 @@ jobs:
           path: ${{ runner.temp }}/packages
 
       - name: Check the packages and write SHA256SUMS
+        id: release
         run: |
           set -euo pipefail
 
           version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           cd "$RUNNER_TEMP/packages"
 
           # One folder for each of the five builds.
@@ -93,7 +102,8 @@ jobs:
             (cd "$folders" && sha256sum -c SHA256SUMS)
           done
 
-          # The nine package files of the release (the folder sums are not released).
+          # The nine package files and the five SBOM files of the release (the folder sums are not
+          # released).
           mkdir "$RUNNER_TEMP/release"
 
           for folder in taxbroker-*; do
@@ -112,20 +122,103 @@ jobs:
             "TaxBrokerReport-$version-macos-x86_64.dmg" \
             "TaxBrokerReport-$version-windows-x86_64.zip" \
             "TaxBrokerReport-$version-x86_64.AppImage" \
+            "taxbroker-$version-linux-aarch64.cdx.json" \
             "taxbroker-$version-linux-aarch64.tar.gz" \
+            "taxbroker-$version-linux-x86_64.cdx.json" \
             "taxbroker-$version-linux-x86_64.tar.gz" \
+            "taxbroker-$version-macos-arm64.cdx.json" \
+            "taxbroker-$version-macos-x86_64.cdx.json" \
+            "taxbroker-$version-windows-x86_64.cdx.json" \
             "taxbroker_${version}_amd64.deb" \
             "taxbroker_${version}_arm64.deb" | LC_ALL=C sort)"
 
           if [ "$(ls | LC_ALL=C sort)" != "$expected" ]; then
-            echo "The package files are not the expected nine:" >&2
+            echo "The release files are not the expected 14 (nine packages, five SBOMs):" >&2
             ls >&2
             exit 1
           fi
 
           sha256sum -- * > SHA256SUMS
           sha256sum -c SHA256SUMS
-          test "$(ls | wc -l)" -eq 10
+          test "$(ls | wc -l)" -eq 15
+
+      # Provenance: GitHub Actions of this repository built every file from this tag's commit.
+      # `gh attestation verify <file> --repo <owner>/<repo>` checks it.
+      - name: Attest the provenance of every file
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/release/SHA256SUMS
+
+      # The SBOM of each platform is attached to the package files of that platform.
+      - name: Attest the SBOM of Linux x86-64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-linux-x86_64.tar.gz
+            ${{ runner.temp }}/release/taxbroker_${{ steps.release.outputs.version }}_amd64.deb
+            ${{ runner.temp }}/release/TaxBrokerReport-${{ steps.release.outputs.version }}-x86_64.AppImage
+          sbom-path: ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-linux-x86_64.cdx.json
+
+      - name: Attest the SBOM of Linux arm64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-linux-aarch64.tar.gz
+            ${{ runner.temp }}/release/taxbroker_${{ steps.release.outputs.version }}_arm64.deb
+            ${{ runner.temp }}/release/TaxBrokerReport-${{ steps.release.outputs.version }}-aarch64.AppImage
+          sbom-path: ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-linux-aarch64.cdx.json
+
+      - name: Attest the SBOM of Windows x86-64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/TaxBrokerReport-${{ steps.release.outputs.version }}-windows-x86_64.zip
+          sbom-path: ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-windows-x86_64.cdx.json
+
+      - name: Attest the SBOM of macOS arm64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/TaxBrokerReport-${{ steps.release.outputs.version }}-macos-arm64.dmg
+          sbom-path: ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-macos-arm64.cdx.json
+
+      - name: Attest the SBOM of macOS x86-64
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/TaxBrokerReport-${{ steps.release.outputs.version }}-macos-x86_64.dmg
+          sbom-path: ${{ runner.temp }}/release/taxbroker-${{ steps.release.outputs.version }}-macos-x86_64.cdx.json
+
+      # The draft is made from exactly the files that were attested. The upload does not compress.
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  draft-release:
+    name: Draft release
+    needs: attest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+
+      - name: Check the release files
+        run: |
+          set -euo pipefail
+
+          cd "$RUNNER_TEMP/release"
+          sha256sum -c SHA256SUMS
+          test "$(ls | wc -l)" -eq 15
 
       - name: Make the draft release
         env:
@@ -134,7 +227,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each). Check the file against SHA256SUMS. See the README (Install on Linux, Windows and macOS) for the steps. The Windows and macOS packages are not signed yet: the README says what the first start shows."
+          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the README (Install on Linux, Windows and macOS) for the steps. The Windows and macOS packages are not signed yet: the README says what the first start shows."
 
           gh release create "$GITHUB_REF_NAME" \
             --draft \

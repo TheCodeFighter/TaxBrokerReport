@@ -1,0 +1,36 @@
+name: Tests
+
+# The required tests on the Debug build tree of the `CI` workflow (unit and integration tests).
+# Called from `ci.yml` after the development build, which uploads the tree; the caller runs it only
+# when that upload worked.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # Keep this name stable: the main-branch protection rule should require this check.
+    name: Required tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Load development image
+        uses: ./.github/actions/load-dev-image
+
+      - name: Load build tree
+        id: load-build
+        uses: ./.github/actions/load-dev-build
+
+      - name: Run unit tests
+        run: scripts/test.sh --reuse-build --suite unit
+
+      - name: Run integration tests
+        if: ${{ !cancelled() && steps.load-build.outcome == 'success' }}
+        run: scripts/test.sh --reuse-build --suite integration
