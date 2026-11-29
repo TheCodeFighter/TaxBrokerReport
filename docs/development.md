@@ -9,7 +9,7 @@ How to build, check and debug TaxBrokerReport. The Docker setup itself is descri
 The C++20 build requires Boost headers for checked 256-bit exact arithmetic. The development Docker
 image installs `boost-dev`; production needs no additional Boost runtime library.
 
-Run `scripts/format.sh` before opening a pull request. The `format-check` job of the `CI` workflow
+Run `scripts/format.sh` before opening a pull request. The `Format check` job of the `CI` workflow
 runs `scripts/format.sh --check` on every PR to `main` (all files, about 9 s), so unformatted code
 fails CI and should be fixed before merge. To make Git reject unformatted commits and pushes locally,
 run `scripts/install_hooks.sh` once; it wires the repo-local hooks in `.githooks/`. `pre-commit`
@@ -25,8 +25,8 @@ The `CI` GitHub Actions workflow runs on every pull request to `main` and after 
 Valgrind and Cppcheck jobs load that build and compile nothing, so the failing category stays
 visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md). The
 `main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Production
-image**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic parser)**,
-**Fuzz (IBKR parser)**, **format-check**, **Frontend**, **Browser tests**,
+image (Linux x86_64)**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic
+parser)**, **Fuzz (IBKR parser)**, **Format check**, **Frontend**, **Browser tests**,
 **Coverage (current)**, **Coverage (baseline)** and **Coverage**. **Required
 issue reference** is a separate workflow; it requires the pull request's `Related issue` section
 to contain an issue reference or exactly `N/A`.
@@ -217,10 +217,10 @@ the folder listing when it ends.
 
   | Job | Linux x86-64 | Linux arm64 | Windows x86-64 | macOS arm64 | macOS x86-64 |
   | --- | --- | --- | --- | --- | --- |
-  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | `Development build (arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
-  | Integration tests (Debug) | `Required tests` | `Development build (arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
-  | Release build, unit and integration tests | `Production image` | `Production image (arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
-  | Package, smoke test, artifact | `Production image` | `Production image (arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
+  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | `Development build (Linux arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
+  | Integration tests (Debug) | `Required tests` | `Development build (Linux arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
+  | Release build, unit and integration tests | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
+  | Package, smoke test, artifact | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
   | Parse pool measurement (by hand) | `scripts/profile.sh` (Docker) | no | `Parse pool (Windows)` | `Parse pool (macOS)` | `Parse pool (macOS Intel)` |
 
   The native jobs and the `Package` jobs run the integration tests without the server suites
@@ -229,15 +229,15 @@ the folder listing when it ends.
   which macOS ignores and Windows replaces by the system's folder). Valgrind, fuzzing, coverage, Cppcheck, the format
   check and the browser tests (Chromium against the Linux x86-64 server) run on Linux x86-64
   only. The job names above are kept stable, so a ruleset can name them as required checks.
-- **Linux jobs.** `Production image` runs on `ubuntu-latest` (x86-64) and `ubuntu-24.04-arm`
-  (named `Production image (arm64)`). Each builds the production image, checks the hardening of the
-  programs (`file`, `readelf`), runs the unit and integration tests on the Release build
-  (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the optimized code with
-  the hardening options and the real frontend, which the Debug jobs do not test), makes the
-  packages with `scripts/package.sh` and checks them with `scripts/smoke_package.sh`. The static
-  binaries for the browser tests are x86-64 only. `Development build (arm64)` builds the Docker
-  development image on the arm64 runner and runs `scripts/build.sh docker-build` and the three
-  test suites there.
+- **Linux jobs.** `Production image` runs on `ubuntu-latest` (`Production image (Linux x86_64)`)
+  and `ubuntu-24.04-arm` (`Production image (Linux arm64)`). Each builds the production image,
+  checks the hardening of the programs (`file`, `readelf`), runs the unit and integration tests on
+  the Release build (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the
+  optimized code with the hardening options and the real frontend, which the Debug jobs do not
+  test), makes the packages with `scripts/package.sh` and checks them with
+  `scripts/smoke_package.sh`. The static binaries for the browser tests are x86-64 only.
+  `Development build (Linux arm64)` builds the Docker development image on the arm64 runner and
+  runs `scripts/build.sh docker-build` and the three test suites there.
 - **Windows and macOS packages.** The job `Frontend files` (`package-frontend`) builds the four
   frontend files with the Dockerfile stage `frontend-dist`; the job `Check for related changes`
   (`package-changes`) skips the package jobs in a pull request that changes only `docs/` or

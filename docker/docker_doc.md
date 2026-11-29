@@ -158,14 +158,14 @@ Dev image ─┬─ Development build ─┬─ Required tests   (test.sh --reus
            │                     ├─ Valgrind (csv|ecb|reference|messages)  (--part <part>, only
            │                     │                   when related files change, not required)
            │                     └─ Cppcheck         (cppcheck.sh --reuse-build)
-           ├─ format-check                  (pull requests only)
+           ├─ Format check                  (pull requests only)
            ├─ Frontend                      (frontend.sh, only when frontend files change)
            ├─ Fuzz (Trade Republic parser)  (fuzz.sh, 240 s, own sanitizer build)
            ├─ Fuzz (IBKR parser)            (fuzz.sh --target ibkr, 240 s, own sanitizer build)
            └─ Coverage (current) ─┬─ coverage      (pull requests only)
               Coverage (baseline) ┘
-Production image ── Browser tests    (e2e.sh; also needs Dev image; only when related files change)
-                   (own Release build inside the Dockerfile)
+Production image (Linux x86_64) ── Browser tests    (e2e.sh; also needs Dev image; only when related files change)
+                   (own Release build inside the Dockerfile; Production image (Linux arm64) is a second job)
 ```
 
 - `Dev image` runs `build.sh image` and uploads the image as a compressed artifact. A build tree

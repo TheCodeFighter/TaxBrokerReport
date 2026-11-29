@@ -89,7 +89,7 @@ jobs:
   # artifacts; the x86-64 jobs above and below do the rest (Valgrind, fuzzing, coverage). It is not
   # a required check.
   development-build-arm64:
-    name: Development build (arm64)
+    name: Development build (Linux arm64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
 
@@ -684,9 +684,8 @@ jobs:
           compression-level: 0
 
   production-image:
-    # Keep these names stable: the main-branch protection rule requires `Production image` (the
-    # x86-64 job, whose suffix is empty); `Production image (arm64)` is not a required check.
-    name: Production image${{ matrix.suffix }}
+    # Keep these names stable: a ruleset names them as required checks.
+    name: Production image (Linux ${{ matrix.cpu_name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -694,12 +693,12 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-latest
-            suffix: ""
+            cpu_name: x86_64
             cpu: x86_64
           # A native arm64 runner (no emulation): the build, the packages and the smoke test all
           # run on aarch64.
           - runner: ubuntu-24.04-arm
-            suffix: " (arm64)"
+            cpu_name: arm64
             cpu: aarch64
 
     steps:
@@ -1057,7 +1056,8 @@ jobs:
           retention-days: 14
 
   format-check:
-    # Keep this job id stable: it is the check name that the main-branch protection rule requires.
+    # Keep this name stable: a ruleset names it as a required check.
+    name: Format check
     if: github.event_name == 'pull_request'
     needs: dev-image
     runs-on: ubuntu-latest
