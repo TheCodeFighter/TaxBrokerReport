@@ -51,8 +51,16 @@ fixture_dir="$repo_root/tests/test_data/cli"
 
 work="$(mktemp -d)"
 mount_dir=""
+# The process id of a running server: set while check_server waits for it, so an early exit
+# does not leave it running (it holds its log file, and rm of the work folder fails on Windows).
+server_pid=""
 
 cleanup() {
+    if [[ -n "$server_pid" ]]; then
+        kill -9 "$server_pid" >/dev/null 2>&1 || true
+        wait "$server_pid" >/dev/null 2>&1 || true
+    fi
+
     if [[ -n "$mount_dir" ]]; then
         hdiutil detach -quiet "$mount_dir" >/dev/null 2>&1 || true
     fi
@@ -258,6 +266,10 @@ check_server() {
     local launch_file="$runtime/launch.html"
     mkdir -p "$server_home" "$runtime"
 
+    # The file exists before the server starts: the background redirect below can be slower than
+    # the first read of the loop (Git Bash on Windows), and a missing file ends the script (-e).
+    : >"$output"
+
     # TBR_LAUNCH_FILE: no browser is started (as in the Docker start); the folder must exist. The
     # Windows paths are written the way Windows wants them and are not converted by Git Bash.
     HOME="$server_home" TBR_SERVER_PORT=0 \
@@ -266,14 +278,15 @@ check_server() {
         MSYS2_ENV_CONV_EXCL="TBR_LAUNCH_FILE;TBR_LOG_FILE" \
         "$server" >"$output" 2>&1 &
     local pid=$!
+    server_pid="$pid"
 
     local port=""
     local token=""
     local attempt
 
     for attempt in $(seq 1 100); do
-        port="$(sed -n 's#^Open http://127.0.0.1:\([0-9]*\)/.*#\1#p' "$output" | head -n 1)"
-        token="$(sed -n 's#^Open http://127.0.0.1:[0-9]*/\#token=\([0-9a-f]*\) in your browser.*#\1#p' "$output" | head -n 1)"
+        port="$(sed -n 's#^Open http://127.0.0.1:\([0-9]*\)/.*#\1#p' "$output" | head -n 1 || true)"
+        token="$(sed -n 's#^Open http://127.0.0.1:[0-9]*/\#token=\([0-9a-f]*\) in your browser.*#\1#p' "$output" | head -n 1 || true)"
         [[ -n "$port" && -n "$token" ]] && break
         sleep 0.2
     done
@@ -281,6 +294,7 @@ check_server() {
     if [[ -z "$port" || -z "$token" ]]; then
         fail "$label server printed no link: $(cat "$output")"
         kill -9 "$pid" 2>/dev/null || true
+        server_pid=""
 
         return
     fi
@@ -335,6 +349,7 @@ check_server() {
     fi
 
     wait "$pid" || exit_code=$?
+    server_pid=""
 
     if [[ "$exit_code" -eq 0 ]]; then
         pass "$label exits with 0 after the stop"
