@@ -240,7 +240,7 @@ if [[ ${#csv_inputs[@]} -eq 0 && ${#ibkr_inputs[@]} -eq 0 ]]; then
 fi
 
 # Resolve the destination before writing so ../ and symlinks cannot escape runtime/.
-output_absolute="$(realpath -m -- "$repo_root/$output_dir")"
+output_absolute="$(resolve_path "$repo_root/$output_dir")"
 runtime_absolute="$repo_root/runtime"
 
 if [[ "$output_dir" != runtime/* || "$output_absolute" != "$runtime_absolute/"* ]]; then
@@ -248,7 +248,7 @@ if [[ "$output_dir" != runtime/* || "$output_absolute" != "$runtime_absolute/"* 
     exit 2
 fi
 
-for input_path in "$taxpayer" "${csv_inputs[@]}" "${ibkr_inputs[@]}" "${ecb_inputs[@]}" "${reference_inputs[@]}"; do
+for input_path in "$taxpayer" ${csv_inputs[@]+"${csv_inputs[@]}"} ${ibkr_inputs[@]+"${ibkr_inputs[@]}"} ${ecb_inputs[@]+"${ecb_inputs[@]}"} ${reference_inputs[@]+"${reference_inputs[@]}"}; do
     if [[ "$input_path" == /* || "$input_path" == -* || ! -f "$repo_root/$input_path" ]]; then
         echo "Input must be an existing repository-relative path: $input_path" >&2
         exit 2
@@ -257,7 +257,7 @@ done
 
 csv_paths=()
 
-for csv_path in "${csv_inputs[@]}"; do
+for csv_path in ${csv_inputs[@]+"${csv_inputs[@]}"}; do
     csv_paths+=("/workspace/$csv_path")
 done
 
@@ -304,13 +304,13 @@ fi
 
 echo "==> Writing the Doh-KDVP report for $year to $output_dir..."
 set +e
-compose run --rm "${tty_options[@]}" \
+compose run --rm ${tty_options[@]+"${tty_options[@]}"} \
     -e TBR_LOG_STDOUT=false \
     -e TBR_LOG_FILE=/workspace/runtime/logs/taxbroker_report.log \
     dev /workspace/build/dev/src/taxbroker report \
     --year "$year" \
     --taxpayer "/workspace/$taxpayer" \
-    "${cli_options[@]}" \
+    ${cli_options[@]+"${cli_options[@]}"} \
     --out "/workspace/$output_dir"
 exit_code=$?
 set -e

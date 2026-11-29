@@ -235,12 +235,14 @@ if [[ "$files" -gt 16 ]]; then
     exit 2
 fi
 
-if [[ -n "$cpus" && "$cpus" -gt "$(nproc)" ]]; then
-    echo "--cpus $cpus is more than the $(nproc) CPUs of this machine." >&2
+host_cpus="$(host_cpu_count)"
+
+if [[ -n "$cpus" && "$cpus" -gt "$host_cpus" ]]; then
+    echo "--cpus $cpus is more than the $host_cpus CPUs of this machine." >&2
     exit 2
 fi
 
-for input_path in "$taxpayer" "${csv_inputs[@]}" "${ibkr_inputs[@]}"; do
+for input_path in "$taxpayer" ${csv_inputs[@]+"${csv_inputs[@]}"} ${ibkr_inputs[@]+"${ibkr_inputs[@]}"}; do
     if [[ -z "$input_path" ]]; then
         continue
     fi
@@ -283,11 +285,11 @@ mkdir -p "$repo_root/runtime/profile" "$repo_root/runtime/logs"
 
 custom_files=""
 
-for csv_path in "${csv_inputs[@]}"; do
+for csv_path in ${csv_inputs[@]+"${csv_inputs[@]}"}; do
     custom_files+=" --trade-republic /workspace/$csv_path"
 done
 
-for ibkr_path in "${ibkr_inputs[@]}"; do
+for ibkr_path in ${ibkr_inputs[@]+"${ibkr_inputs[@]}"}; do
     custom_files+=" --ibkr /workspace/$ibkr_path"
 done
 

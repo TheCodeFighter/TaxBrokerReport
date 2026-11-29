@@ -110,7 +110,7 @@ if [[ ${#csv_inputs[@]} -eq 0 ]]; then
 fi
 
 # Resolve the destination before writing so ../ and symlinks cannot escape runtime/.
-output_absolute="$(realpath -m -- "$repo_root/$output_path")"
+output_absolute="$(resolve_path "$repo_root/$output_path")"
 runtime_absolute="$repo_root/runtime"
 
 if [[ "$output_path" != runtime/* || "$output_absolute" != "$runtime_absolute/"* ]]; then
@@ -126,7 +126,7 @@ for csv_path in "${csv_inputs[@]}"; do
         exit 1
     fi
 
-    if [[ "$output_absolute" == "$(realpath -- "$repo_root/$csv_path")" ]]; then
+    if [[ "$output_absolute" == "$(resolve_path "$repo_root/$csv_path")" ]]; then
         echo "Output must not overwrite an input CSV." >&2
         exit 1
     fi

@@ -92,7 +92,7 @@ run_valgrind() {
         -e TBR_LOG_FILE=/tmp/taxbroker-valgrind.log \
         -e TBR_REQUIRE_ALLOCATION_HOOK="${TBR_REQUIRE_ALLOCATION_HOOK:-}" \
         dev valgrind \
-        "${valgrind_options[@]}" \
+        ${valgrind_options[@]+"${valgrind_options[@]}"} \
         --leak-check=full \
         --show-leak-kinds=definite,indirect \
         --errors-for-leak-kinds=definite,indirect \
