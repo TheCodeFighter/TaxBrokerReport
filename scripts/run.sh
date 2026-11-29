@@ -95,7 +95,7 @@ fi
 # only what changed: the frontend files, the generated source and the server. With both parts
 # reused nothing changed, so the existing server runs as it is.
 if [[ "$reuse_backend" == true && "$reuse_frontend" == true ]]; then
-	if [[ ! -x "$server_binary" ]] || ! grep -q '^TAXBROKER_FRONTEND_DIR:PATH=.\+' "$dev_build_dir/CMakeCache.txt"; then
+	if [[ ! -x "$server_binary" ]] || ! grep -Eq '^TAXBROKER_FRONTEND_DIR:PATH=.+' "$dev_build_dir/CMakeCache.txt"; then
 		echo "==> build/dev has no taxbroker_server with the embedded frontend. Build it with: scripts/run.sh" >&2
 		exit 1
 	fi
@@ -120,6 +120,10 @@ EOF
 	exit 1
 fi
 
+if [[ -n "${WSL_DISTRO_NAME:-}" ]] && is_windows_drive_path "$repo_root"; then
+	echo "==> Warning: the repository is on a Windows drive ($repo_root). The launch file mode 0600 is not kept there, so other Windows users could read the one-time link. Clone the repository into the WSL file system (for example ~/TaxBrokerReport)." >&2
+fi
+
 # The server writes the launch file (with the one-time link) into the shared workspace; the host
 # opens it, because a browser cannot be started inside the container. The link is never an argument.
 launch_dir="$repo_root/runtime/launch"
@@ -127,18 +131,22 @@ launch_file="$launch_dir/launch.html"
 mkdir -p "$launch_dir"
 rm -f -- "$launch_file"
 
-if [[ "$open_browser" == true ]] && command -v xdg-open >/dev/null 2>&1; then
-	(
-		for _ in $(seq 60); do
-			if [[ -f "$launch_file" ]]; then
-				xdg-open "$launch_file" >/dev/null 2>&1
-				exit 0
-			fi
-			sleep 1
-		done
-	) &
-	watcher=$!
-	trap 'kill "$watcher" 2>/dev/null || true' EXIT
+if [[ "$open_browser" == true ]]; then
+	if launch_opener_available; then
+		(
+			for _ in $(seq 60); do
+				if [[ -f "$launch_file" ]]; then
+					open_launch_file "$launch_file" >/dev/null 2>&1
+					exit 0
+				fi
+				sleep 1
+			done
+		) &
+		watcher=$!
+		trap 'kill "$watcher" 2>/dev/null || true' EXIT
+	else
+		echo "==> No browser opener found; open the link printed below."
+	fi
 fi
 
 compose run --rm --service-ports \

@@ -58,8 +58,8 @@ if [[ "$csv_path" == /* || "$output_path" == /* ]]; then
 fi
 
 # Resolve traversal and symlinks before allowing private output below ignored runtime/.
-csv_absolute="$(realpath -m -- "$repo_root/$csv_path")"
-output_absolute="$(realpath -m -- "$repo_root/$output_path")"
+csv_absolute="$(resolve_path "$repo_root/$csv_path")"
+output_absolute="$(resolve_path "$repo_root/$output_path")"
 if [[ "$csv_absolute" != "$repo_root/"* || "$output_absolute" != "$repo_root/runtime/"* ]]; then
     echo "Input must stay inside the repository; output must stay below runtime/." >&2
     exit 2
@@ -82,5 +82,5 @@ compose run --rm -T dev cmake --build "$debug_build_dir" \
 
 compose run --rm -T dev "$debug_build_dir/tools/taxbroker_exact_dump" \
     "/workspace/${csv_absolute#"$repo_root/"}" \
-    "/workspace/${output_absolute#"$repo_root/"}" "${split_arguments[@]}"
+    "/workspace/${output_absolute#"$repo_root/"}" ${split_arguments[@]+"${split_arguments[@]}"}
 cat -- "$output_absolute"

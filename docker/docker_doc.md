@@ -6,6 +6,7 @@ We use **Docker Compose** to bridge local source-code access dynamically without
 
 ## Prerequisites
 - Docker Engine & Docker Compose
+- On Windows (WSL2) and macOS (Docker Desktop) see "Docker on Windows and macOS hosts" in [docs/development.md](../docs/development.md).
 
 ## Recommended IDE Setup
 For test debugging, open the repository locally in **VS Code** with Microsoft's **C/C++** extension

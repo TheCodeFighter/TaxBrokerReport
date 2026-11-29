@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd -- "$script_dir/.." && pwd)"
+script_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -P -- "$script_dir/.." && pwd -P)"
 compose_file="$repo_root/docker/docker-compose.yml"
 dev_build_dir="$repo_root/build/dev"
 
@@ -65,7 +65,7 @@ ensure_build_outputs_executable() {
         chmod u+x "$server_path"
     fi
 
-    find "$build_dir" -maxdepth 4 -type f -name "*_tests" ! -executable -exec chmod u+x {} +
+    find "$build_dir" -maxdepth 4 -type f -name "*_tests" ! -perm -u+x -exec chmod u+x {} +
 }
 
 resolve_log_file_path() {
@@ -227,4 +227,118 @@ prepare_dev_build() {
     fi
 
     ensure_build_outputs_executable
+}
+
+resolve_path() {
+    # Prints the absolute path of $1 (relative paths start at the current folder). It replaces
+    # "realpath -m", which macOS does not have: the path is walked part by part, a symbolic link is
+    # replaced by its target before the next part, so ".." goes up from the target of a link, and
+    # the path does not need to exist. Only bash 3.2 and POSIX tools are used.
+    local rest="$1"
+    local resolved=""
+    local hops=0
+    local part
+    local candidate
+    local link
+
+    if [[ "$rest" != /* ]]; then
+        rest="$PWD/$rest"
+    fi
+
+    while [[ -n "$rest" ]]; do
+        part="${rest%%/*}"
+        if [[ "$rest" == */* ]]; then
+            rest="${rest#*/}"
+        else
+            rest=""
+        fi
+
+        case "$part" in
+            "" | .) continue ;;
+            ..)
+                resolved="${resolved%/*}"
+                continue
+                ;;
+        esac
+
+        candidate="$resolved/$part"
+        if [[ -L "$candidate" && "$hops" -lt 40 ]]; then
+            hops=$((hops + 1))
+            link="$(readlink "$candidate")"
+            if [[ "$link" == /* ]]; then
+                resolved=""
+            fi
+            rest="$link/$rest"
+        else
+            resolved="$candidate"
+        fi
+    done
+
+    echo "${resolved:-/}"
+}
+
+host_cpu_count() {
+    # The number of CPUs of the host (Linux has nproc, macOS only sysctl).
+    nproc 2>/dev/null || sysctl -n hw.ncpu
+}
+
+is_windows_drive_path() {
+    # True for a path on a Windows drive seen from WSL, such as /mnt/c/Users/x/repo.
+    [[ "$1" == /mnt/[a-zA-Z]/* || "$1" == /mnt/[a-zA-Z] ]]
+}
+
+launch_opener() {
+    # Prints how this host opens the launch file in the default browser, or fails when it cannot:
+    #   open       macOS
+    #   wslview    WSL with wslu installed
+    #   explorer   WSL with the Windows explorer.exe (and wslpath to turn the path into a Windows one)
+    #   xdg-open   Linux
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        if command -v open >/dev/null 2>&1; then
+            echo open
+            return 0
+        fi
+        return 1
+    fi
+
+    if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+        if command -v wslview >/dev/null 2>&1; then
+            echo wslview
+            return 0
+        fi
+        if command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+            echo explorer
+            return 0
+        fi
+    fi
+
+    if command -v xdg-open >/dev/null 2>&1; then
+        echo xdg-open
+        return 0
+    fi
+
+    return 1
+}
+
+launch_opener_available() {
+    launch_opener >/dev/null
+}
+
+open_launch_file() {
+    # Opens the launch file in the default browser of the host. The link is never an argument:
+    # it stays inside the file.
+    local file="$1"
+    local opener
+
+    if ! opener="$(launch_opener)"; then
+        return 1
+    fi
+
+    case "$opener" in
+        open) open "$file" ;;
+        wslview) wslview "$file" ;;
+        # explorer.exe returns 1 even when it opened the file, so its status is ignored.
+        explorer) explorer.exe "$(wslpath -w "$file")" || true ;;
+        *) xdg-open "$file" ;;
+    esac
 }

@@ -541,6 +541,35 @@ macOS); the start of a real browser on Windows and macOS is checked by hand, as 
   open in an editor gets the page source in that editor, token included. The printed link is the
   way in; the user guide says so. No code can change it, as the file is the user's own.
 
+## Docker on Windows and macOS hosts
+
+The scripts run on the host and start the Linux dev image through Docker. A developer on Windows
+or macOS uses Docker Desktop (Engine 28.0 or later: `run.sh` stops with an older one, because it
+would publish the port to the local network).
+
+- **macOS:** the scripts run with the `/bin/bash` 3.2 and the BSD tools of the system. No
+  Homebrew bash or GNU tools are needed. `scripts/run.sh` opens the launch file with `open`.
+- **Windows:** use WSL2 with Docker Desktop's WSL integration, and run the scripts in the WSL
+  distribution. Clone the repository in the WSL file system (`~/...`), not under `/mnt/c`: the
+  launch file with the one-time link is created with mode `0600`, and a Windows drive does not keep
+  it (`run.sh` prints a warning there). `run.sh` opens the launch file with `wslview` (package
+  `wslu`, optional) or else with `explorer.exe` and the Windows path from `wslpath -w`.
+- **Linux:** `xdg-open`.
+- With no opener found, `run.sh` prints "No browser opener found" and the one-time link stays in
+  the server output; `--no-browser` does the same on purpose.
+
+Host script rules, so that they stay portable: no `find -executable`, no `realpath -m` (use
+`resolve_path` of `scripts/lib.sh`), no `nproc` on the host (use `host_cpu_count`), no `\+` in a
+basic regular expression (use `grep -E`), and a list that can be empty is expanded as
+`${list[@]+"${list[@]}"}` (an empty list is an error under `set -u` in bash 3.2).
+
+`tests/scripts/host_scripts_test.sh` checks this without Docker: a fake repository, a fake
+`docker` and fake openers. It runs in CI on `ubuntu-24.04` and on `macos-26` (job `Host scripts`,
+only when `scripts/**`, `tests/scripts/**`, `docker/docker-compose.yml` or the CI workflow
+change, and always on `main`). Locally: `bash tests/scripts/host_scripts_test.sh`. A real Docker
+Desktop cannot run in CI, so the real image build, the browser opening and the loopback-only port are checked by hand
+(`tmp/EXECUTION_PLAN.md`, line 6.6).
+
 ## Test suites
 
 Unit and integration tests live in `tests/unit/` and `tests/integration/`, respectively, and use
