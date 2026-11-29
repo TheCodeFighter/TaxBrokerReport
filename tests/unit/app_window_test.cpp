@@ -22,21 +22,6 @@
 namespace {
 using namespace taxbroker;
 
-/// An environment with only the given variables.
-EnvLookup environmentOf(const std::map<std::string, std::string>& aValues) {
-    return [aValues](const std::string_view aName) -> std::optional<std::string> {
-        const std::map<std::string, std::string>::const_iterator found =
-            aValues.find(std::string(aName));
-
-        if (found == aValues.end())
-        {
-            return std::nullopt;
-        }
-
-        return found->second;
-    };
-}
-
 TEST(AppWindowTest, FileUrlOfAPlainPath) {
 #if defined(_WIN32)
     GTEST_SKIP() << "A POSIX path";
@@ -213,6 +198,21 @@ std::vector<std::string> readLines(const std::filesystem::path& aPipe) {
 }
 
 #if defined(__linux__)
+
+/// An environment with only the given variables.
+EnvLookup environmentOf(const std::map<std::string, std::string>& aValues) {
+    return [aValues](const std::string_view aName) -> std::optional<std::string> {
+        const std::map<std::string, std::string>::const_iterator found =
+            aValues.find(std::string(aName));
+
+        if (found == aValues.end())
+        {
+            return std::nullopt;
+        }
+
+        return found->second;
+    };
+}
 
 TEST(AppWindowTest, FindsTheFirstBrowserOfTheListInPath) {
     const std::filesystem::path folder = newFolder("tbr_app_window_first");
