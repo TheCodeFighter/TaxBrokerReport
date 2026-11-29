@@ -1,4 +1,6 @@
 #include "../support/kdvp_row_fifo.hpp"
+#include "../support/log_capture.hpp"
+#include "../support/test_environment.hpp"
 #include "../support/xsd_validation.hpp"
 #include "cli/report_command.hpp"
 
@@ -297,6 +299,142 @@ Doh-KDVP warnings: 0
     EXPECT_EQ(fifoList.mCountedF8, (std::vector<std::string>{"10", "15", "0"}));
     // 15 x 30 - (10 x 10 + 5 x 20) = 450 - 200 = 250.
     EXPECT_EQ(fifoList.mSaleGains, (std::vector<std::string>{"250"}));
+}
+
+/// Sets an environment variable for the life of the object, also when a test fails early.
+class ScopedEnvironment {
+  public:
+    ScopedEnvironment(std::string_view aName, std::string_view aValue) : mName(aName) {
+        taxbroker::test::setTestEnvironment(aName, aValue);
+    }
+
+    ScopedEnvironment(const ScopedEnvironment&) = delete;
+    ScopedEnvironment& operator=(const ScopedEnvironment&) = delete;
+
+    ~ScopedEnvironment() {
+        taxbroker::test::unsetTestEnvironment(mName);
+    }
+
+  private:
+    std::string mName;
+};
+
+TEST(CliReportIntegrationTest, TheParseWorkersVariableReachesTheRunAndKeepsTheForm2024) {
+    // The files and the sale of the golden test above; the variable allows 4 parse workers.
+    const TemporaryCliFolder folder;
+    const auto taxpayer = folder.writeText("taxpayer.json", kTaxpayer);
+    const auto purchases = folder.writeCsv(
+        "purchases.csv",
+        {
+            R"(2024-01-10T09:00:00Z,2024-01-10,DEFAULT,TRADING,BUY,STOCK,Synthetic Share,XX0000000001,10,10,-100,,,EUR,,,,,synthetic-buy-1,,,,)",
+            R"(2024-02-10T09:00:00Z,2024-02-10,DEFAULT,TRADING,BUY,STOCK,Synthetic Share,XX0000000001,20,20,-400,,,EUR,,,,,synthetic-buy-2,,,,)",
+        });
+    const auto sales = folder.writeCsv(
+        "sales.csv",
+        {
+            R"(2024-03-10T09:00:00Z,2024-03-10,DEFAULT,TRADING,SELL,STOCK,Synthetic Share,XX0000000001,-15,30,450,,,EUR,,,,,synthetic-sell,,,,)",
+        });
+
+    const ScopedEnvironment workers("TBR_PARSE_WORKERS", "4");
+    const taxbroker::LogCapture log;
+
+    const auto result = run({"report",
+                             "--year",
+                             "2024",
+                             "--taxpayer",
+                             taxpayer,
+                             "--out",
+                             folder.outputDirectory(),
+                             "--trade-republic",
+                             purchases,
+                             sales});
+
+    EXPECT_EQ(result.mExitCode, kExitSuccess);
+    EXPECT_TRUE(result.mErr.empty());
+
+    // The limit of the variable, not the default 1, reached the run (the workers used also depend
+    // on the hardware threads, so only the limit is checked).
+    EXPECT_EQ(log.count("of limit 4, files 2"), 1U);
+
+    const auto xml = folder.readOutput("Doh-KDVP_2024.xml");
+
+    // The same form as the golden test: row 1 lists only the 5 units of the 20 @ 20 purchase that
+    // the sale uses; F8 is 10, 10 + 5 = 15, 15 - 15 = 0.
+    EXPECT_EQ(xml, R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<Envelope xmlns="http://edavki.durs.si/Documents/Schemas/Doh_KDVP_9.xsd" xmlns:edp="http://edavki.durs.si/Documents/Schemas/EDP-Common-1.xsd">
+  <edp:Header>
+    <edp:taxpayer>
+      <edp:taxNumber>12345679</edp:taxNumber>
+      <edp:taxpayerType>FO</edp:taxpayerType>
+      <edp:resident>true</edp:resident>
+    </edp:taxpayer>
+    <edp:Workflow>
+      <edp:DocumentWorkflowID>O</edp:DocumentWorkflowID>
+      <edp:DocumentWorkflowName>Original</edp:DocumentWorkflowName>
+    </edp:Workflow>
+  </edp:Header>
+  <edp:Signatures />
+  <body>
+    <edp:bodyContent />
+    <Doh_KDVP>
+      <KDVP>
+        <DocumentWorkflowID>O</DocumentWorkflowID>
+        <DocumentWorkflowName>Original</DocumentWorkflowName>
+        <Year>2024</Year>
+        <PeriodStart>2024-01-01</PeriodStart>
+        <PeriodEnd>2024-12-31</PeriodEnd>
+        <IsResident>true</IsResident>
+        <SecurityCount>1</SecurityCount>
+        <SecurityShortCount>0</SecurityShortCount>
+        <SecurityWithContractCount>0</SecurityWithContractCount>
+        <SecurityWithContractShortCount>0</SecurityWithContractShortCount>
+        <ShareCount>0</ShareCount>
+      </KDVP>
+      <KDVPItem>
+        <ItemID>1</ItemID>
+        <InventoryListType>PLVP</InventoryListType>
+        <Securities>
+          <ISIN>XX0000000001</ISIN>
+          <Name>Synthetic Share</Name>
+          <IsFond>false</IsFond>
+          <Row>
+            <ID>0</ID>
+            <Purchase>
+              <F1>2024-01-10</F1>
+              <F2>B</F2>
+              <F3>10.0000</F3>
+              <F4>10.0000</F4>
+              <F5>0.0000</F5>
+            </Purchase>
+            <F8>10.0000</F8>
+          </Row>
+          <Row>
+            <ID>1</ID>
+            <Purchase>
+              <F1>2024-02-10</F1>
+              <F2>B</F2>
+              <F3>5.0000</F3>
+              <F4>20.0000</F4>
+              <F5>0.0000</F5>
+            </Purchase>
+            <F8>15.0000</F8>
+          </Row>
+          <Row>
+            <ID>2</ID>
+            <Sale>
+              <F6>2024-03-10</F6>
+              <F7>15.0000</F7>
+              <F9>30.0000</F9>
+              <F10>true</F10>
+            </Sale>
+            <F8>0.0000</F8>
+          </Row>
+        </Securities>
+      </KDVPItem>
+    </Doh_KDVP>
+  </body>
+</Envelope>
+)xml");
 }
 
 TEST(CliReportIntegrationTest, SelfReportWritesWorkflowCodeI) {

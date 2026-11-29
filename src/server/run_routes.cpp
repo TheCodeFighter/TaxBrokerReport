@@ -186,7 +186,8 @@ void logRouteFailure(std::string_view aRoute) {
     LOG_ERROR("Run request failed: {} ({})", aRoute, currentExceptionKind());
 }
 
-RunRoutes::RunRoutes(std::size_t aMaxFileBytes) : mMaxFileBytes(aMaxFileBytes) {}
+RunRoutes::RunRoutes(std::size_t aMaxFileBytes, const ApplicationRunOptions& aRunOptions)
+    : mMaxFileBytes(aMaxFileBytes), mRunOptions(aRunOptions) {}
 
 std::uint64_t RunRoutes::uploadBodyLimit() const {
     return static_cast<std::uint64_t>(api::kMaxUploadFiles + 1) * mMaxFileBytes;
@@ -374,7 +375,8 @@ HttpResponse RunRoutes::upload(const HttpRequest& aRequest) {
     // run as it was.
     if (mRun.has_value())
     {
-        const auto fault = mRun->restart(std::move(std::get<ApplicationRequest>(request)));
+        const auto fault =
+            mRun->restart(std::move(std::get<ApplicationRequest>(request)), mRunOptions);
 
         if (fault.has_value())
         {
@@ -388,7 +390,8 @@ HttpResponse RunRoutes::upload(const HttpRequest& aRequest) {
         return resultResponse(mRun->result());
     }
 
-    auto started = ApplicationRun::start(std::move(std::get<ApplicationRequest>(request)));
+    auto started =
+        ApplicationRun::start(std::move(std::get<ApplicationRequest>(request)), mRunOptions);
 
     if (const auto* fault = std::get_if<ApplicationInputFault>(&started))
     {

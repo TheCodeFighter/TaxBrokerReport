@@ -572,6 +572,13 @@ StatementMergeResult parseAndMerge(const std::vector<BrokerInputFile>& aFiles,
     const std::size_t workerCount = parseWorkerCount(aFiles.size(),
                                                      aOptions.mParseWorkerLimit,
                                                      std::thread::hardware_concurrency());
+
+    // Counts only.
+    LOG_INFO("Stage parse: workers {} of limit {}, files {}",
+             workerCount,
+             aOptions.mParseWorkerLimit,
+             aFiles.size());
+
     const auto parseFile = [&](const std::size_t aIndex) {
         return parseBrokerFile(aFiles, aIndex);
     };

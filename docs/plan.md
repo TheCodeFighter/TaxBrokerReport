@@ -387,8 +387,11 @@ pipeline came first and stays the reference.
 
 Built: the parsers of a run can take their files from a pool (the calling thread is one of the
 workers; the limit is `ApplicationRunOptions`, bounded also by the file count and the hardware
-threads). The default limit is 1: one file at a time on the calling thread, no thread. One file
-starts no thread at any limit. The pool is off by default because it was measured slower (below).
+threads). The default limit is 4 on Windows and 1 on Linux and macOS: one file at a time on the
+calling thread, no thread. One file starts no thread at any limit. The pool is off by default on
+Linux and macOS because it was measured slower or not clearly faster there (below).
+`TBR_PARSE_WORKERS` (a whole number from 1 to 16) sets the limit of the command and the server
+without a rebuild; any other value keeps the default and logs a warning.
 A parser that throws what it does not handle leaves one file-level `parse_error` for its file
 (key `parse_error.internal`) that fails every form; the other files' results are kept, and the
 run does not crash. The Trade Republic parser copies the
@@ -403,9 +406,10 @@ no cost for small files or one file; four files of 50,000 rows are about 15% slo
 than one after the other, so the default is 1 on Linux and stays 1: real exports are small (the
 eight manual files parse in about 3 ms), so a faster pool would save little. The likely cause is
 the allocator of the static musl build, which serialises the parsers' allocations. Windows and
-macOS use their system allocators and may gain, but nothing is measured there: their default stays
-1 until the pool is measured on those systems, and it is raised on a platform only where it is
-faster and the forms are identical.
+macOS use their system allocators and were measured on the CI runners with the same four files:
+on Windows the pool was about 16% faster in all three rounds, so its default is 4; on macOS it was
+faster in two rounds and slower in one, never by 10% in every round, so its default stays 1. The
+forms were identical on both.
 
 Do not divide merging into concurrent jobs by trades, dividends, corporate actions, and interest.
 Trades and corporate actions are state-dependent, while the expected workload for independent

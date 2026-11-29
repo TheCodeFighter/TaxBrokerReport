@@ -5,6 +5,7 @@
 #include "taxbroker/decision_session.hpp"
 #include "taxbroker/diagnostics.hpp"
 #include "taxbroker/reference_catalogue.hpp"
+#include "taxbroker/state_folder.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -24,10 +25,14 @@ struct RateFileFault {
 /// valid. No result exists for it.
 using ApplicationInputFault = std::variant<RateFileFault, ReferenceFileFault>;
 
-/// The default most files parsed at the same time: 1, one file at a time, on every platform.
-/// Several large files on the pool were measured about 15% slower on the static Linux build;
-/// Windows and macOS are not measured yet, so a platform gets a higher value only after that.
+/// The default most files parsed at the same time: 4 on Windows, where four large files were
+/// measured about 16% faster on the pool, and 1 (one file at a time) on Linux and macOS, where
+/// the pool was slower or not faster by at least 10% in every round (docs/development.md).
+#if defined(_WIN32)
+inline constexpr std::size_t kDefaultParseWorkerLimit = 4;
+#else
 inline constexpr std::size_t kDefaultParseWorkerLimit = 1;
+#endif
 
 /// What a run is started with besides the request.
 struct ApplicationRunOptions {
@@ -40,6 +45,14 @@ struct ApplicationRunOptions {
     /// `std::invalid_argument`.
     std::vector<std::size_t> mParseStartOrder;
 };
+
+/// The highest `TBR_PARSE_WORKERS` accepted.
+inline constexpr std::size_t kMaxParseWorkerLimit = 16;
+
+/// The options of a run from the environment: `TBR_PARSE_WORKERS`, a whole number from 1 to 16
+/// (digits only), sets the worker limit. Not set or empty keeps the default; any other value keeps
+/// the default and logs one warning that names the variable, never the value.
+[[nodiscard]] ApplicationRunOptions runOptionsFromEnvironment(const EnvLookup& aEnv);
 
 /**
  * One run of the application service: loads the supplied files, parses, merges, prepares the year

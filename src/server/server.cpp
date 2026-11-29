@@ -170,6 +170,7 @@ int StartServer(const EnvLookup& aEnv,
             launchFile,
             []() { return std::chrono::steady_clock::now(); },
             aHooks.mMaxFileBytes,
+            aHooks.mRunOptions,
             embeddedStaticFiles(),
             buildVersion(),
             ProfileStore::forUser(aEnv));

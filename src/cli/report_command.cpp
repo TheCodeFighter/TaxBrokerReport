@@ -2158,7 +2158,8 @@ int runReportCommand(std::span<const std::string> aArguments,
 
     // A supplied rate or reference file that is not valid fails the run before anything is
     // calculated.
-    auto started = ApplicationRun::start(std::move(request));
+    auto started =
+        ApplicationRun::start(std::move(request), runOptionsFromEnvironment(systemEnvironment()));
 
     if (const auto* fault = std::get_if<ApplicationInputFault>(&started))
     {

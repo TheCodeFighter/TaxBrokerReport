@@ -10,7 +10,8 @@ manual_dir="tests/test_data/manual"
 usage() {
     cat <<EOF
 Usage: profile.sh [--reuse-build] [--workload synthetic|mixed|large|multi|custom|all]
-                  [--rows N] [--files N] [--runs N] [--cpus N] [--callgrind | --no-callgrind]
+                  [--rows N] [--files N] [--runs N] [--cpus N] [--parse-workers N]
+                  [--callgrind | --no-callgrind]
                   [--trade-republic path.csv ...] [--ibkr path.xml ...] [--taxpayer path.json]
                   [--year YYYY] [--no-input]
 
@@ -39,6 +40,9 @@ Usage: profile.sh [--reuse-build] [--workload synthetic|mixed|large|multi|custom
     --cpus          run the measuring container on the first N CPUs only (a Docker CPU set);
                     the app never starts more parse workers than the CPUs it may use; the default
                     worker limit is 1, so --cpus matters only for a build with a higher limit
+    --parse-workers sets TBR_PARSE_WORKERS=N (1 to 16) for the measured runs: the most files
+                    parsed at the same time (the app's default is used without it); the folder
+                    gets the suffix _workers<N>
     --callgrind     profile each workload under Callgrind (the default)
     --no-callgrind  only the timing runs
     --trade-republic, --ibkr   the exports of the custom workload (paths after the option)
@@ -57,6 +61,7 @@ workload=all
 rows=50000
 files=4
 cpus=""
+parse_workers=""
 runs=5
 callgrind=true
 taxpayer=""
@@ -149,6 +154,17 @@ while [[ $# -gt 0 ]]; do
                 cpus="$2"
             fi
 
+            shift 2
+            ;;
+        --parse-workers)
+            end_list
+
+            if [[ $# -lt 2 || ! "$2" =~ ^([1-9]|1[0-6])$ ]]; then
+                echo "--parse-workers requires a whole number from 1 to 16." >&2
+                exit 2
+            fi
+
+            parse_workers="$2"
             shift 2
             ;;
         --year)
@@ -292,6 +308,11 @@ if [[ -n "$cpus" ]]; then
     echo "==> The measuring container runs on CPUs 0-$((cpus - 1))."
 fi
 
+if [[ -n "$parse_workers" ]]; then
+    folder_suffix+="_workers$parse_workers"
+    echo "==> The measured runs use TBR_PARSE_WORKERS=$parse_workers."
+fi
+
 # The measuring script runs inside the container. It is read from standard input, so the answers
 # of each workload come from files it writes itself.
 set +e
@@ -306,6 +327,7 @@ set +e
     -e PROFILE_TAXPAYER="$taxpayer" \
     -e PROFILE_CUSTOM_FILES="$custom_files" \
     -e PROFILE_CUSTOM_NO_INPUT="$custom_no_input" \
+    -e TBR_PARSE_WORKERS="$parse_workers" \
     dev sh -s <<'INNER'
 set -u
 
@@ -318,72 +340,11 @@ failed=0
 
 mkdir -p "$profile/input"
 
-# Writes a generated Trade Republic export: PROFILE_ROWS rows of buys, sales, dividends and
-# interest, deterministic for a given row count, ending on 2024-12-31. Amounts are in cents (integers only).
-# Arguments: the file, then the file number: 0 for the large workload, 1 to 16 for the files of the
-# multi workload, each with its own instruments (XX<nn>001...) and transaction IDs.
+# Writes a generated Trade Republic export (scripts/profile_input.sh): PROFILE_ROWS rows. The
+# argument after the file is 0 for the large workload and 1 to 16 for the files of the multi
+# workload.
 generate_csv() {
-    file="$1"
-
-    awk -v rows="$PROFILE_ROWS" -v number="$2" '
-    function civil(z,   era, doe, yoe, y, doy, mp, d, m) {
-        z += 719468
-        era = int(z / 146097)
-        doe = z - era * 146097
-        yoe = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365)
-        y = yoe + era * 400
-        doy = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100))
-        mp = int((5 * doy + 2) / 153)
-        d = doy - int((153 * mp + 2) / 5) + 1
-        m = mp < 10 ? mp + 3 : mp - 9
-        if (m <= 2) y++
-        return sprintf("%04d-%02d-%02d", y, m, d)
-    }
-    function money(cents,   sign) {
-        sign = cents < 0 ? "-" : ""
-        if (cents < 0) cents = -cents
-        return sprintf("%s%d.%02d", sign, int(cents / 100), cents % 100)
-    }
-    BEGIN {
-        # The rows end on the last weekday of 2024 (day number 20088, a Tuesday), 20 rows a weekday,
-        # so the year of the report is always 2024 and a bigger file only adds history.
-        weekdays = int((rows + 19) / 20)
-        day = 20088
-        for (w = weekdays - 1; w >= 0; w--) {
-            while ((day + 4) % 7 == 0 || (day + 4) % 7 == 6) day--
-            days[w] = day
-            day--
-        }
-        split("US0378331005 US0594603039 US4781601046 SI0031102120", isins, " ")
-        print "datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code"
-        for (row = 0; row < rows; row++) {
-            weekday = int(row / 20)
-            slot = row % 20
-            date = civil(days[weekday])
-            stock = (weekday * 20 + slot) % 40
-            isin = sprintf("XX%02d001%05d", number, stock + 1)
-            name = "Synthetic Stock " (stock + 1)
-            cents = 1000 + weekday
-            stamp = sprintf("%sT09:00:%02dZ", date, slot)
-            id = number == 0 ? "profile-" (row + 1) : "profile-" number "-" (row + 1)
-
-            if (slot == 19) {
-                if (weekday % 2 == 0) {
-                    dividends++
-                    isin = isins[dividends % 4 + 1]
-                    printf "%s,%s,DEFAULT,CASH,DIVIDEND,STOCK,Synthetic Payer,%s,,,5.00,,,EUR,,,,,%s,,,,\n", stamp, date, isin, id
-                } else {
-                    printf "%s,%s,DEFAULT,CASH,INTEREST_PAYMENT,,,,,,0.10,,,EUR,,,,Synthetic bank interest,%s,,,,\n", stamp, date, id
-                }
-            } else if (slot >= 14 && hold[stock] >= 3) {
-                hold[stock] -= 3
-                printf "%s,%s,DEFAULT,TRADING,SELL,STOCK,%s,%s,-3,%s,%s,,,EUR,,,,,%s,,,,\n", stamp, date, name, isin, money(cents), money(3 * cents), id
-            } else {
-                hold[stock] += 10
-                printf "%s,%s,DEFAULT,TRADING,BUY,STOCK,%s,%s,10,%s,%s,,,EUR,,,,,%s,,,,\n", stamp, date, name, isin, money(cents), money(-10 * cents), id
-            }
-        }
-    }' > "$file"
+    sh "$root/scripts/profile_input.sh" "$1" "$PROFILE_ROWS" "$2"
 }
 
 # Runs one workload. Arguments: name, answers file (or "none"), then the report arguments

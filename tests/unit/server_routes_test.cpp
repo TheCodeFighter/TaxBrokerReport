@@ -82,6 +82,7 @@ class ServerRoutesTest : public ::testing::Test {
               mLaunchFile,
               [this]() { return mNow; },
               1000,
+              ApplicationRunOptions{},
               placeholderStaticFiles(),
               "9.8.7",
               ProfileStore(mFolder / "data" / "profile.json", std::nullopt)) {}
@@ -166,6 +167,7 @@ TEST_F(ServerRoutesTest, LinkTokenWorksAt119SecondsAndNotAt120Seconds) {
         mLaunchFile,
         [this]() { return mNow; },
         1000,
+        ApplicationRunOptions{},
         placeholderStaticFiles(),
         "9.8.7",
         ProfileStore(mFolder / "data" / "profile.json", std::nullopt));

@@ -86,12 +86,13 @@ Routes::Routes(std::uint16_t aPort,
                std::filesystem::path aLaunchFile,
                Clock aClock,
                std::size_t aMaxFileBytes,
+               const ApplicationRunOptions& aRunOptions,
                std::span<const StaticFile> aStaticFiles,
                std::string_view aVersion,
                ProfileStore aProfileStore)
     : mPort(aPort), mLinkToken(std::move(aLinkToken), aClock()),
       mSessionToken(std::move(aSessionToken)), mLaunchFile(std::move(aLaunchFile)),
-      mClock(std::move(aClock)), mRunRoutes(aMaxFileBytes),
+      mClock(std::move(aClock)), mRunRoutes(aMaxFileBytes, aRunOptions),
       mProfileRoutes(std::move(aProfileStore)), mStaticFiles(aStaticFiles),
       mVersionBody(std::string{R"({"version":")"} + std::string{aVersion} + R"("})") {}
 

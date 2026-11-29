@@ -252,7 +252,8 @@ jobs:
         timeout-minutes: 30
         run: |
           cmake --build build/native --config Debug --parallel 3 \
-              --target taxbroker_unit_tests taxbroker taxbroker_server
+              --target taxbroker_unit_tests taxbroker_parse_mode_tests taxbroker \
+              taxbroker_server
 
       - name: Run the unit tests
         if: steps.changes.outputs.run == 'true'
@@ -266,6 +267,15 @@ jobs:
         shell: bash
         run: |
           ctest --test-dir build/native -C Debug -L '^boundary$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      # The parse mode tests run the whole application on the manual test files, once per parse
+      # mode, and compare everything byte by byte (.gitattributes keeps LF line ends on Windows).
+      - name: Run the parse mode tests
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          ctest --test-dir build/native -C Debug -R '^ParseModeEquivalenceTest\.' --output-on-failure \
               --no-tests=error --timeout "$CTEST_TIMEOUT"
 
       # The unit tests are another program: start the two programs that users run.

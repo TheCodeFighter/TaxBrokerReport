@@ -75,6 +75,7 @@ add_executable(taxbroker_unit_tests
     unit/obr_xml_writer_test.cpp
     unit/report_xml_stage_test.cpp
     unit/ordered_tasks_test.cpp
+    unit/run_options_test.cpp
     unit/div_xml_writer_test.cpp
     unit/income_classifier_test.cpp
     unit/income_payers_test.cpp
@@ -200,7 +201,6 @@ add_executable(taxbroker_integration_tests
     integration/kdvp_xml_integration_test.cpp
     integration/loss_eligibility_integration_test.cpp
     integration/mixed_broker_integration_test.cpp
-    integration/parse_mode_equivalence_test.cpp
     integration/processor_history_integration_test.cpp
     integration/reporting_year_integration_test.cpp
     integration/server_mixed_run_test.cpp
@@ -210,6 +210,7 @@ add_executable(taxbroker_integration_tests
     integration/unit_evidence_integration_test.cpp
     integration/statement_merger_integration_test.cpp
     integration/support_report_integration_test.cpp
+    support/test_environment.cpp
 )
 
 tbr_force_include_chrono_printers(taxbroker_integration_tests)
@@ -247,6 +248,37 @@ if(LibXml2_FOUND)
 endif()
 
 gtest_discover_tests(taxbroker_integration_tests PROPERTIES LABELS integration)
+
+# The parse mode tests are their own program: they need no server code, so the native Windows and
+# macOS jobs build and run them while the server suites stay Linux-only.
+add_executable(taxbroker_parse_mode_tests
+    integration/parse_mode_equivalence_test.cpp
+)
+
+tbr_force_include_chrono_printers(taxbroker_parse_mode_tests)
+
+target_include_directories(taxbroker_parse_mode_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CSV_PARSER_INCLUDE_DIR}
+)
+
+target_link_libraries(taxbroker_parse_mode_tests
+    PRIVATE
+    taxbroker_core
+    taxbroker_api
+    taxbroker_cli
+    taxbroker_ibkr
+    taxbroker_service
+    taxbroker_xml
+    GTest::gtest_main
+    nlohmann_json::nlohmann_json
+    pugixml::static
+)
+
+tbr_add_windows_manifest(taxbroker_parse_mode_tests)
+
+gtest_discover_tests(taxbroker_parse_mode_tests PROPERTIES LABELS integration)
 
 # The real taxbroker executable on the synthetic CLI fixture, against a golden XML file.
 add_test(NAME CliReport.Binary

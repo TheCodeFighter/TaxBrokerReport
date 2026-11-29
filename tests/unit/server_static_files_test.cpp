@@ -72,6 +72,7 @@ Routes makeRoutes(std::span<const StaticFile> aFiles) {
         std::filesystem::path("unused_launch.html"),
         []() { return std::chrono::steady_clock::time_point{} + std::chrono::hours(1); },
         1000,
+        ApplicationRunOptions{},
         aFiles,
         "9.8.7",
         ProfileStore(std::filesystem::path("unused") / "profile.json", std::nullopt));

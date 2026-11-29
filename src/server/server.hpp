@@ -3,6 +3,7 @@
 #include "browser_open.hpp"
 #include "request_guard.hpp"
 #include "server_config.hpp"
+#include "taxbroker/application_run.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -48,6 +49,9 @@ struct ServerHooks {
     /// again (a reload); zero: no limit. Used only without `TBR_LAUNCH_FILE` (a Docker run goes on
     /// when the tab closes). Always set (the server passes `kClosedPageLimit`).
     std::chrono::milliseconds mClosedPageLimit{};
+    /// The options of every run of the server (the parse worker limit). The default is the
+    /// ordinary one; the server passes the options of the environment.
+    ApplicationRunOptions mRunOptions{};
 };
 
 /// Starts the local server and serves until it is stopped. Prints the browser link to aOut (also
