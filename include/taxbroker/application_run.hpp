@@ -5,6 +5,7 @@
 #include "taxbroker/decision_session.hpp"
 #include "taxbroker/diagnostics.hpp"
 #include "taxbroker/reference_catalogue.hpp"
+#include "taxbroker/state_folder.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -40,6 +41,14 @@ struct ApplicationRunOptions {
     /// `std::invalid_argument`.
     std::vector<std::size_t> mParseStartOrder;
 };
+
+/// The highest `TBR_PARSE_WORKERS` accepted.
+inline constexpr std::size_t kMaxParseWorkerLimit = 16;
+
+/// The options of a run from the environment: `TBR_PARSE_WORKERS`, a whole number from 1 to 16
+/// (digits only), sets the worker limit. Not set or empty keeps the default; any other value keeps
+/// the default and logs one warning that names the variable, never the value.
+[[nodiscard]] ApplicationRunOptions runOptionsFromEnvironment(const EnvLookup& aEnv);
 
 /**
  * One run of the application service: loads the supplied files, parses, merges, prepares the year

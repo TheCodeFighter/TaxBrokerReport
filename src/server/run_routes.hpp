@@ -24,8 +24,9 @@ void logRouteFailure(std::string_view aRoute);
 /// The guard (Host, Origin, client header, session) is done before; the calls come from one thread.
 class RunRoutes {
   public:
-    /// aMaxFileBytes is the longest file of an upload; a longer one is 413.
-    explicit RunRoutes(std::size_t aMaxFileBytes);
+    /// aMaxFileBytes is the longest file of an upload; a longer one is 413. aRunOptions are used by
+    /// every run.
+    RunRoutes(std::size_t aMaxFileBytes, const ApplicationRunOptions& aRunOptions);
 
     /// The longest body of an upload: the request part and the most files that fit.
     [[nodiscard]] std::uint64_t uploadBodyLimit() const;
@@ -50,6 +51,7 @@ class RunRoutes {
     HttpResponse download(std::string_view aReport, std::string_view aQuery) const;
 
     std::size_t mMaxFileBytes;
+    ApplicationRunOptions mRunOptions;
     std::optional<ApplicationRun> mRun; ///< None until the first upload.
     /// The shape and fault of the last upload when a supplied file stopped it; cleared by the next
     /// good upload. The support report describes it, not the older run that is still held.

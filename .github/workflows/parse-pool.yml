@@ -1,0 +1,190 @@
+name: Parse pool (native measurement)
+
+# Measures the parse pool against sequential parsing on the native Windows and macOS runners: the
+# same report with TBR_PARSE_WORKERS=1 and =4, three rounds, and the written forms compared byte
+# by byte (scripts/parse_pool_measure.sh). The numbers decide the default worker limit of each
+# platform (docs/development.md, "Sequential parse against the parse pool"). Synthetic data only.
+# It runs by hand, or on a pull request that changes the measuring files.
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Files per run
+        default: "4"
+      rows:
+        description: Rows per file
+        default: "50000"
+      runs:
+        description: Runs per mode and round
+        default: "5"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/parse-pool.yml
+      - scripts/parse_pool_measure.sh
+      - scripts/profile_input.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parse-pool-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  measure:
+    name: Parse pool (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-2022
+            triplet: x64-windows-static
+          - name: macOS
+            runner: macos-26
+            triplet: arm64-osx
+    env:
+      VCPKG_DISABLE_METRICS: 1
+      TRIPLET: ${{ matrix.triplet }}
+      MEASURE_FILES: ${{ github.event.inputs.files || '4' }}
+      MEASURE_ROWS: ${{ github.event.inputs.rows || '50000' }}
+      MEASURE_RUNS: ${{ github.event.inputs.runs || '5' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The vcpkg, cache and configure steps below are the ones of the `native` job in ci.yml; keep
+      # them equal. The cache key is the same, so this job reads the packages that job built.
+      - name: Read the vcpkg commit
+        id: vcpkg
+        shell: bash
+        run: |
+          sha="$(jq -r '."builtin-baseline"' vcpkg.json)"
+
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "vcpkg.json has no builtin-baseline commit SHA" >&2
+              exit 1
+          fi
+
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # ImageOS and ImageVersion are runner variables, which the expressions cannot read.
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "root=$RUNNER_TEMP/vcpkg" >> "$GITHUB_OUTPUT"
+          echo "cache=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch vcpkg
+        shell: bash
+        env:
+          VCPKG_SHA: ${{ steps.vcpkg.outputs.sha }}
+          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
+        run: |
+          mkdir -p "$VCPKG_ROOT_DIR"
+          cd "$VCPKG_ROOT_DIR"
+          git init --quiet
+          git remote add origin https://github.com/microsoft/vcpkg.git
+          git fetch --depth 1 origin "$VCPKG_SHA"
+          git checkout --quiet FETCH_HEAD
+
+          if [[ "$(git rev-parse HEAD)" != "$VCPKG_SHA" ]]; then
+              echo "vcpkg is not at the commit of vcpkg.json" >&2
+              exit 1
+          fi
+
+      - name: Bootstrap vcpkg (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: '"%RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics'
+
+      - name: Bootstrap vcpkg (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: '"$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics'
+
+      - name: Cache the vcpkg packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.vcpkg.outputs.cache }}
+          key: vcpkg-${{ steps.vcpkg.outputs.image }}-${{ matrix.triplet }}-${{ steps.vcpkg.outputs.sha }}-${{ hashFiles('vcpkg.json') }}
+
+      # Release, without the tests: only the program under measurement.
+      - name: Configure
+        shell: bash
+        env:
+          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
+          VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+        run: |
+          mkdir -p "$VCPKG_CACHE_DIR"
+          export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
+          export VCPKG_BINARY_SOURCES="clear;files,$VCPKG_CACHE_DIR,readwrite"
+          export VCPKG_ROOT="$VCPKG_ROOT_DIR"
+
+          if [[ "$RUNNER_OS" == Windows ]]; then
+              platform_options=(-G "Visual Studio 17 2022" -A x64)
+          else
+              platform_options=(-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+          fi
+
+          # A GitHub download can fail with an HTTP error, so the configure runs up to three times.
+          for attempt in 1 2 3; do
+              if cmake -S . -B build/native "${platform_options[@]}" \
+                  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
+                  -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
+                  -DTAXBROKER_BUILD_TESTS=OFF \
+                  -DCMAKE_BUILD_TYPE=Release; then
+                  exit 0
+              fi
+
+              echo "Configure attempt $attempt failed." >&2
+          done
+
+          exit 1
+
+      - name: Build
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          cmake --build build/native --config Release --parallel 3 --target taxbroker
+
+      - name: Measure
+        shell: bash
+        run: |
+          bin="$(find build/native -type f \( -name taxbroker -o -name taxbroker.exe \) | head -n 1)"
+
+          if [[ -z "$bin" ]]; then
+              echo "taxbroker was not built" >&2
+              exit 1
+          fi
+
+          # The summary is written even when the run fails, so the job summary shows the cause.
+          status=0
+          scripts/parse_pool_measure.sh --bin "$bin" --out "$RUNNER_TEMP/parse-pool" \
+              --files "$MEASURE_FILES" --rows "$MEASURE_ROWS" --runs "$MEASURE_RUNS" \
+              --rounds 3 --workers 4 || status=$?
+
+          {
+              echo "### Parse pool, ${{ matrix.name }}"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/parse-pool/summary.txt"
+              echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$status"
+
+      - name: Keep the summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: parse-pool-${{ matrix.name }}
+          path: ${{ runner.temp }}/parse-pool/summary.txt
+          if-no-files-found: ignore

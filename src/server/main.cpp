@@ -51,6 +51,7 @@ int main(int aArgc, char** aArgv) {
     hooks.mOpener = taxbroker::openInBrowser;
     hooks.mHandleSignals = true;
     hooks.mMaxFileBytes = taxbroker::kMaxInputFileBytes;
+    hooks.mRunOptions = taxbroker::runOptionsFromEnvironment(taxbroker::systemEnvironment());
 
     hooks.mNoLoginLimit = taxbroker::kNoLoginLimit;
     hooks.mIdleLimit = taxbroker::kIdleLimit;

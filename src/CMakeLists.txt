@@ -211,6 +211,7 @@ find_package(Threads REQUIRED)
 add_library(taxbroker_service STATIC
     service/application_run.cpp
     service/ordered_tasks.cpp
+    service/run_options.cpp
     service/parse_failure.cpp
 )
 

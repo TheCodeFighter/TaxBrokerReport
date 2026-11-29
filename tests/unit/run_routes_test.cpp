@@ -105,11 +105,11 @@ HttpResponse post(RunRoutes& aRoutes, const HttpRequest& aRequest) {
 }
 
 TEST(RunRoutesTest, UploadLimitIs33TimesTheFileLimit) {
-    EXPECT_EQ(RunRoutes(1000).uploadBodyLimit(), 33000U);
+    EXPECT_EQ(RunRoutes(1000, ApplicationRunOptions{}).uploadBodyLimit(), 33000U);
 }
 
 TEST(RunRoutesTest, NoRunBeforeTheFirstUpload) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     const HttpResponse result = get(routes, "/api/run");
 
@@ -123,7 +123,7 @@ TEST(RunRoutesTest, NoRunBeforeTheFirstUpload) {
 }
 
 TEST(RunRoutesTest, UploadStartsARunAndTheResultIsTheSameAfterwards) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     const HttpResponse started =
         post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly)));
@@ -138,8 +138,26 @@ TEST(RunRoutesTest, UploadStartsARunAndTheResultIsTheSameAfterwards) {
     EXPECT_EQ(get(routes, "/api/run").mBody, started.mBody);
 }
 
+TEST(RunRoutesTest, TheOptionsOfTheRoutesReachTheFirstAndTheSecondRun) {
+    const LogCapture log;
+    ApplicationRunOptions options;
+    options.mParseWorkerLimit = 4;
+
+    RunRoutes routes(100000, options);
+
+    ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
+              200U);
+    // The second upload restarts the run with the same options.
+    ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
+              200U);
+
+    // One line per run; the workers used also depend on the hardware threads, so only the limit
+    // is checked.
+    EXPECT_EQ(log.count("of limit 4, files 1"), 2U);
+}
+
 TEST(RunRoutesTest, TheSupportReportIsAFileOfTheRunWithoutPrivateFacts) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
     LogCapture log;
 
@@ -181,7 +199,7 @@ TEST(RunRoutesTest, TheSupportReportIsAFileOfTheRunWithoutPrivateFacts) {
 }
 
 TEST(RunRoutesTest, TheSupportReportAllowsOnlyGet) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
               200U);
@@ -192,7 +210,7 @@ TEST(RunRoutesTest, TheSupportReportAllowsOnlyGet) {
 }
 
 TEST(RunRoutesTest, TheSupportReportOfAFirstUploadThatABadRateFileStoppedHasTheInputFault) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string files =
         R"([{"part":"file0","kind":"broker","broker":"trade_republic"},{"part":"file1","kind":"ecb_rates"}])";
 
@@ -216,7 +234,7 @@ TEST(RunRoutesTest, TheSupportReportOfAFirstUploadThatABadRateFileStoppedHasTheI
 }
 
 TEST(RunRoutesTest, TheSupportReportAfterAFailedRestartIsTheFaultNotTheOlderRun) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string files =
         R"([{"part":"file0","kind":"broker","broker":"trade_republic"},{"part":"file1","kind":"ecb_rates"}])";
 
@@ -245,7 +263,7 @@ TEST(RunRoutesTest, TheSupportReportAfterAFailedRestartIsTheFaultNotTheOlderRun)
 }
 
 TEST(RunRoutesTest, SecondUploadRestartsTheRun) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
               200U);
@@ -258,7 +276,7 @@ TEST(RunRoutesTest, SecondUploadRestartsTheRun) {
 }
 
 TEST(RunRoutesTest, UploadWithoutAContentTypeIsBadMultipart) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     const HttpResponse response =
         post(routes, HttpRequest{.mMethod = "POST", .mTarget = "/api/run", .mBody = "{}"});
@@ -268,7 +286,7 @@ TEST(RunRoutesTest, UploadWithoutAContentTypeIsBadMultipart) {
 }
 
 TEST(RunRoutesTest, UploadThatIsNotMultipartIsBadMultipart) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     const HttpResponse response = post(routes, postJson("/api/run", "{}"));
 
@@ -277,7 +295,7 @@ TEST(RunRoutesTest, UploadThatIsNotMultipartIsBadMultipart) {
 }
 
 TEST(RunRoutesTest, FileOverTheLimitIs413AndOneOfTheLimitIsAccepted) {
-    RunRoutes routes(10);
+    RunRoutes routes(10, ApplicationRunOptions{});
 
     const HttpResponse tooLarge =
         post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, std::string(11, 'x'))));
@@ -290,7 +308,7 @@ TEST(RunRoutesTest, FileOverTheLimitIs413AndOneOfTheLimitIsAccepted) {
 }
 
 TEST(RunRoutesTest, FieldPartOverTheFileLimitIs413) {
-    RunRoutes routes(10);
+    RunRoutes routes(10, ApplicationRunOptions{});
 
     // The part `file0` has no `filename`: it is a plain form field, 11 bytes under a 10-byte limit.
     const std::string tooLargeBody =
@@ -323,7 +341,7 @@ std::string uploadWithRequestPart(const std::string& aRequestPart) {
 }
 
 TEST(RunRoutesTest, RequestPartOfExactlyTheBodyLimitIsNotRefusedForItsSize) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     // 1048576 bytes of text are not JSON, so the request is refused as a bad request.
     const std::string requestPart(1048576, 'x');
@@ -335,7 +353,7 @@ TEST(RunRoutesTest, RequestPartOfExactlyTheBodyLimitIsNotRefusedForItsSize) {
 }
 
 TEST(RunRoutesTest, RequestPartOneByteOverTheBodyLimitIs413) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     // 1048577 bytes: one more than the limit of the request part.
     const std::string requestPart(1048577, 'x');
@@ -347,7 +365,7 @@ TEST(RunRoutesTest, RequestPartOneByteOverTheBodyLimitIs413) {
 }
 
 TEST(RunRoutesTest, RequestThatIsNotUsableGivesItsCode) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     // The list names no broker file.
     const HttpResponse response =
@@ -358,7 +376,7 @@ TEST(RunRoutesTest, RequestThatIsNotUsableGivesItsCode) {
 }
 
 TEST(RunRoutesTest, BrokenRateFileIsAnInputFaultAndKeepsTheRun) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string files =
         R"([{"part":"file0","kind":"broker","broker":"trade_republic"},{"part":"file1","kind":"ecb_rates"}])";
 
@@ -382,7 +400,7 @@ TEST(RunRoutesTest, BrokenRateFileIsAnInputFaultAndKeepsTheRun) {
 }
 
 TEST(RunRoutesTest, AnswerRecalculatesAndTheXmlCanBeDownloaded) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
 
     const Json started =
@@ -418,7 +436,7 @@ TEST(RunRoutesTest, AnswerRecalculatesAndTheXmlCanBeDownloaded) {
 }
 
 TEST(RunRoutesTest, DownloadChecksTheReportAndTheRevision) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
               200U);
@@ -437,7 +455,7 @@ TEST(RunRoutesTest, DownloadChecksTheReportAndTheRevision) {
 }
 
 TEST(RunRoutesTest, AnswerThatDoesNotFitOrIsStaleIsRejected) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2025, kBrokerFileEntry, file))).mStatus, 200U);
@@ -468,7 +486,7 @@ TEST(RunRoutesTest, AnswerThatDoesNotFitOrIsStaleIsRejected) {
 }
 
 TEST(RunRoutesTest, DeleteOfARecordedAnswerAsksTheQuestionAgain) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2025, kBrokerFileEntry, file))).mStatus, 200U);
@@ -507,7 +525,7 @@ TEST(RunRoutesTest, DeleteOfARecordedAnswerAsksTheQuestionAgain) {
 }
 
 TEST(RunRoutesTest, UnknownPathBelowRunIsNotFoundAndOtherMethodsAreNotAllowed) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     EXPECT_EQ(get(routes, "/api/run/nothing").mStatus, 404U);
 
@@ -527,7 +545,7 @@ TEST(RunRoutesTest, UnknownPathBelowRunIsNotFoundAndOtherMethodsAreNotAllowed) {
 }
 
 TEST(RunRoutesTest, MoreThan32FilesIs400TooManyFilesAndLogsOneWarningWithTheLimit) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     std::string list = "[";
@@ -549,7 +567,7 @@ TEST(RunRoutesTest, MoreThan32FilesIs400TooManyFilesAndLogsOneWarningWithTheLimi
 }
 
 TEST(RunRoutesTest, ThirtyThreeFilePartsAre400TooManyFilesAndLogOneWarningWithTheLimit) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     // The request names 33 files f0..f32 and the upload has 33 file parts: 34 parts in all.
@@ -582,7 +600,7 @@ TEST(RunRoutesTest, ThirtyThreeFilePartsAre400TooManyFilesAndLogOneWarningWithTh
 }
 
 TEST(RunRoutesTest, BadMultipartLogsAFixedReasonWord) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     // No Content-Type header.
@@ -610,7 +628,7 @@ TEST(RunRoutesTest, BadMultipartLogsAFixedReasonWord) {
 }
 
 TEST(RunRoutesTest, InputFaultLogsItsKindAndMessageKeyButNoFileName) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
     const std::string rateFiles =
         R"([{"part":"file0","kind":"broker","broker":"trade_republic"},{"part":"file1","kind":"ecb_rates"}])";
@@ -640,7 +658,7 @@ TEST(RunRoutesTest, InputFaultLogsItsKindAndMessageKeyButNoFileName) {
 }
 
 TEST(RunRoutesTest, RejectedAnswersLogTheCountAndTheMessageKeysOnly) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2025, kBrokerFileEntry, file))).mStatus, 200U);
@@ -665,7 +683,7 @@ TEST(RunRoutesTest, RejectedAnswersLogTheCountAndTheMessageKeysOnly) {
 }
 
 TEST(RunRoutesTest, FileOverTheLimitLogsOneWarningWithTheLimitAndNoFileData) {
-    RunRoutes routes(10);
+    RunRoutes routes(10, ApplicationRunOptions{});
     LogCapture log;
 
     const HttpResponse response =
@@ -681,7 +699,7 @@ TEST(RunRoutesTest, FileOverTheLimitLogsOneWarningWithTheLimitAndNoFileData) {
 }
 
 TEST(RunRoutesTest, OtherRefusalsLogTheirStatusAndCode) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     EXPECT_EQ(get(routes, "/api/run").mStatus, 404U);
@@ -703,7 +721,7 @@ std::string uploadWithTaxpayer(std::string_view aTaxpayer) {
 }
 
 TEST(RunRoutesTest, BadTaxpayerNamesTheFieldInTheBodyAndTheLog) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     const HttpResponse response =
@@ -720,7 +738,7 @@ TEST(RunRoutesTest, BadTaxpayerNamesTheFieldInTheBodyAndTheLog) {
 }
 
 TEST(RunRoutesTest, TaxpayerWithAnUnknownKeyHasNoFieldAndTheKeyIsNotLogged) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     const HttpResponse response =
@@ -735,7 +753,7 @@ TEST(RunRoutesTest, TaxpayerWithAnUnknownKeyHasNoFieldAndTheKeyIsNotLogged) {
 }
 
 TEST(RunRoutesTest, TaxpayerThatIsNotAnObjectStaysBadRequest) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     const HttpResponse response = post(routes, postUpload(uploadWithTaxpayer("[]")));
 
@@ -744,7 +762,7 @@ TEST(RunRoutesTest, TaxpayerThatIsNotAnObjectStaysBadRequest) {
 }
 
 TEST(RunRoutesTest, AcceptedUploadWritesNoRefusalLine) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
@@ -754,7 +772,7 @@ TEST(RunRoutesTest, AcceptedUploadWritesNoRefusalLine) {
 }
 
 TEST(RunRoutesTest, AStartedRunLogsItsRequestAndItsResultWithoutValues) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     LogCapture log;
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
@@ -775,7 +793,7 @@ TEST(RunRoutesTest, AStartedRunLogsItsRequestAndItsResultWithoutValues) {
 }
 
 TEST(RunRoutesTest, ASecondUploadLogsARestartWithTheNewRevision) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
               200U);
@@ -791,7 +809,7 @@ TEST(RunRoutesTest, ASecondUploadLogsARestartWithTheNewRevision) {
 }
 
 TEST(RunRoutesTest, AnswersAndDownloadsLogTheirStepWithTheOpenQuestionTypes) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
     LogCapture log;
 
@@ -844,7 +862,7 @@ TEST(RunRoutesTest, AnswersAndDownloadsLogTheirStepWithTheOpenQuestionTypes) {
 }
 
 TEST(RunRoutesTest, RejectedAnswersOfOneKeyAreCountedOnceInTheLogLine) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = std::string{kHeaderOnly} + std::string{kLossRows};
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2025, kBrokerFileEntry, file))).mStatus, 200U);
@@ -870,7 +888,7 @@ TEST(RunRoutesTest, RejectedAnswersOfOneKeyAreCountedOnceInTheLogLine) {
 }
 
 TEST(RunRoutesTest, AResultRequestLogsItsRevisionAsDebugOnly) {
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
 
     ASSERT_EQ(post(routes, postUpload(uploadBody(2024, kBrokerFileEntry, kHeaderOnly))).mStatus,
               200U);
@@ -891,7 +909,7 @@ TEST(RunRoutesTest, AResultRequestLogsItsRevisionAsDebugOnly) {
 
 TEST(RunRoutesTest, ADeveloperExportDownloadIsLoggedAsUnsafe) {
     // XX0000000001: the 2024 sale of 0.5 units is 0.15 units short, so the history is incomplete.
-    RunRoutes routes(100000);
+    RunRoutes routes(100000, ApplicationRunOptions{});
     const std::string file = readTestData("cli", "developer_export.csv");
 
     const Json started = Json::parse(

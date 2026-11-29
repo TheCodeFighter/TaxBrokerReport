@@ -202,6 +202,12 @@ for suite in unit integration; do
     echo "==> Running $suite tests with coverage instrumentation..."
     "$coverage_build_dir/tests/taxbroker_${suite}_tests"
 
+    # The parse mode tests are their own program (they build natively on Windows and macOS) and
+    # belong to the integration suite.
+    if [[ "$suite" == integration ]]; then
+        "$coverage_build_dir/tests/taxbroker_parse_mode_tests"
+    fi
+
     capture_parallel "$suite_report_dir/tests.info" gcda
 
     # The shared zero-hit baseline keeps every suite's production-code denominator identical.

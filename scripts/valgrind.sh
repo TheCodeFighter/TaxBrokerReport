@@ -144,6 +144,10 @@ run_valgrind \
     --gtest_brief=1 \
     '--gtest_filter=-*RunsOutOfFileHandles*'
 
+run_valgrind \
+    /workspace/build/dev/tests/taxbroker_parse_mode_tests \
+    --gtest_brief=1
+
 # taxbroker_server serves until a signal, so it is not run here; ServerTest above runs its start,
 # requests and stop under Valgrind.
 

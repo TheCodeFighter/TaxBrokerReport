@@ -389,6 +389,8 @@ Built: the parsers of a run can take their files from a pool (the calling thread
 workers; the limit is `ApplicationRunOptions`, bounded also by the file count and the hardware
 threads). The default limit is 1: one file at a time on the calling thread, no thread. One file
 starts no thread at any limit. The pool is off by default because it was measured slower (below).
+`TBR_PARSE_WORKERS` (a whole number from 1 to 16) sets the limit of the command and the server
+without a rebuild; any other value keeps the default and logs a warning.
 A parser that throws what it does not handle leaves one file-level `parse_error` for its file
 (key `parse_error.internal`) that fails every form; the other files' results are kept, and the
 run does not crash. The Trade Republic parser copies the

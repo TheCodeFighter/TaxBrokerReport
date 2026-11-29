@@ -300,7 +300,15 @@ while times on a shared machine do not. Everything is written to the ignored
 `--no-callgrind` skips the Callgrind run, `--runs N` sets the timing runs. `--cpus N` runs the
 measuring container on the first N CPUs only (a Docker CPU set, folder suffix `_cpus<N>`): the
 app never starts more parse workers than the CPUs it may use. The default parse worker limit is
-1, so `--cpus` changes nothing until a build has a higher limit.
+1, so `--cpus` changes nothing until the limit is raised. `--parse-workers N` (1 to 16) sets the
+limit for the measured runs through `TBR_PARSE_WORKERS` (folder suffix `_workers<N>`).
+
+The variable `TBR_PARSE_WORKERS` works on every run of `taxbroker` and `taxbroker_server`, with no
+rebuild: a whole number from 1 to 16 (decimal digits only) is the most files parsed at the same
+time. Not set or empty keeps the default; any other value keeps the default and logs one warning
+that names the variable and never the value. Each run logs one line with the counts
+(`Stage parse: workers <used> of limit <limit>, files <n>`); the workers used are also bounded by
+the file count and the hardware threads.
 
 Workloads (all for the year 2024):
 
@@ -354,8 +362,29 @@ single file cost the same in both modes. Four large files are parsed about 15% s
 than one after the other (also with `--cpus 4`: 2,400 to 2,482 ms), so on this build the pool
 gives no gain, which is why the default limit is 1. The cause is not measured; a likely one
 is that the parsers allocate memory at the same time and the musl allocator serialises them. The
-limit stays 1 on Linux because real exports are small. Windows and macOS (system allocators) are
-not measured yet: their default stays 1 until the pool is measured there.
+limit stays 1 on Linux because real exports are small.
+
+Windows and macOS (system allocators) are measured by the workflow `Parse pool (native
+measurement)` (`.github/workflows/parse-pool.yml`, script `scripts/parse_pool_measure.sh`). It
+builds `taxbroker` in Release on `windows-2022` and `macos-26`, generates 4 files of 50,000 rows
+(`scripts/profile_input.sh`, the same data as the `multi` workload), and runs the same report
+with `TBR_PARSE_WORKERS=1` and `=4` one after the other in every pair of runs, 5 pairs in each of
+3 rounds. It writes the median of each mode and round, their ratio (workers 4 / workers 1) and
+`forms identical: yes|no` (every written file compared byte by byte) to the job summary, and
+fails when a run fails or a form differs. Start it by hand (Actions, `Parse pool (native
+measurement)`, `Run workflow`, optional files, rows and runs) or locally on a built program:
+
+```sh
+scripts/parse_pool_measure.sh --bin build/static/taxbroker --out runtime/parse_pool
+```
+
+A platform gets a default limit of 4 only when the pool is faster in all three rounds (ratio
+below 0.9) and the forms are identical; otherwise it stays 1. The default limit is 1 on every
+platform until a measurement says otherwise.
+
+`ParseModeEquivalenceTest` (the whole application on the manual test files, once per parse mode)
+is its own program, `taxbroker_parse_mode_tests`, so the native Windows and macOS jobs build and
+run it without the Linux-only server suites.
 
 Under Valgrind a run is about 40 to 60 times slower. The built-in rates are scanned and parsed
 once per process, so a command-line run pays the scan every time, while a test program that

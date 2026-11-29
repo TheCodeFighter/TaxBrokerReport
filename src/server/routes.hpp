@@ -28,15 +28,17 @@ class Routes {
     using Clock = std::function<std::chrono::steady_clock::time_point()>;
 
     /// The link token is issued now. The launch file is deleted after the login. aMaxFileBytes is
-    /// the longest file of an upload. aStaticFiles are the pages and assets served without a login;
-    /// the table must outlive the routes. aVersion is the program version for `GET /api/version`.
-    /// aProfileStore is the file of the saved taxpayer details.
+    /// the longest file of an upload. aRunOptions are the options of every run. aStaticFiles are
+    /// the pages and assets served without a login; the table must outlive the routes. aVersion is
+    /// the program version for `GET /api/version`. aProfileStore is the file of the saved taxpayer
+    /// details.
     Routes(std::uint16_t aPort,
            std::string aLinkToken,
            std::string aSessionToken,
            std::filesystem::path aLaunchFile,
            Clock aClock,
            std::size_t aMaxFileBytes,
+           const ApplicationRunOptions& aRunOptions,
            std::span<const StaticFile> aStaticFiles,
            std::string_view aVersion,
            ProfileStore aProfileStore);
