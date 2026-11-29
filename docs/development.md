@@ -348,7 +348,7 @@ Where the instructions go now:
   small.
 
 Sequential parse against the parse pool, measured with a worker limit of 4 (the first default of
-the pool; the default is now 1, which is the `--cpus 1` column). Median of 5 runs, three rounds
+the pool; the default on Linux is now 1, which is the `--cpus 1` column). Median of 5 runs, three rounds
 for `multi`; 16 CPUs; "parse and merge" is the time of that stage in the run log:
 
 | Workload | `--cpus 1` wall | Pool wall | `--cpus 1` parse and merge | Pool parse and merge | Peak memory |
@@ -379,8 +379,23 @@ scripts/parse_pool_measure.sh --bin build/static/taxbroker --out runtime/parse_p
 ```
 
 A platform gets a default limit of 4 only when the pool is faster in all three rounds (ratio
-below 0.9) and the forms are identical; otherwise it stays 1. The default limit is 1 on every
-platform until a measurement says otherwise.
+below 0.9) and the forms are identical; otherwise it stays 1. Measured on the CI runners
+(4 files of 50,000 rows, Release, median of 5 runs per mode and round; the time is the whole
+`report` run):
+
+| Platform | CPUs | Round | 1 worker | 4 workers | Ratio 4 / 1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows (`windows-2022`, x64) | 4 | 1 | 2,298 ms | 1,926 ms | 0.838 |
+| Windows | 4 | 2 | 2,282 ms | 1,908 ms | 0.836 |
+| Windows | 4 | 3 | 2,267 ms | 1,923 ms | 0.848 |
+| macOS (`macos-26`, arm64) | 3 | 1 | 1,211 ms | 1,167 ms | 0.964 |
+| macOS | 3 | 2 | 1,541 ms | 1,618 ms | 1.050 |
+| macOS | 3 | 3 | 1,618 ms | 1,485 ms | 0.918 |
+
+The forms were identical on both. Windows is about 16% faster on the pool in every round, so its
+default limit is 4. On macOS the pool is at best 8% faster and slower in round 2, and the rounds
+differ by up to a third among themselves, so the gain is smaller than the noise of the runner: its
+default stays 1, as on Linux.
 
 `ParseModeEquivalenceTest` (the whole application on the manual test files, once per parse mode)
 is its own program, `taxbroker_parse_mode_tests`, so the native Windows and macOS jobs build and

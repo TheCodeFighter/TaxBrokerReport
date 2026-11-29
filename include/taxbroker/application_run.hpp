@@ -25,10 +25,14 @@ struct RateFileFault {
 /// valid. No result exists for it.
 using ApplicationInputFault = std::variant<RateFileFault, ReferenceFileFault>;
 
-/// The default most files parsed at the same time: 1, one file at a time, on every platform.
-/// Several large files on the pool were measured about 15% slower on the static Linux build;
-/// Windows and macOS are not measured yet, so a platform gets a higher value only after that.
+/// The default most files parsed at the same time: 4 on Windows, where four large files were
+/// measured about 16% faster on the pool, and 1 (one file at a time) on Linux and macOS, where
+/// the pool was slower or not faster by at least 10% in every round (docs/development.md).
+#if defined(_WIN32)
+inline constexpr std::size_t kDefaultParseWorkerLimit = 4;
+#else
 inline constexpr std::size_t kDefaultParseWorkerLimit = 1;
+#endif
 
 /// What a run is started with besides the request.
 struct ApplicationRunOptions {

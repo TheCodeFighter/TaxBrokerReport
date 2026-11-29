@@ -203,8 +203,10 @@ for suite in unit integration; do
     "$coverage_build_dir/tests/taxbroker_${suite}_tests"
 
     # The parse mode tests are their own program (they build natively on Windows and macOS) and
-    # belong to the integration suite.
-    if [[ "$suite" == integration ]]; then
+    # belong to the integration suite. CI also runs this script on the base commit of a pull
+    # request, which may still have these tests inside the integration program: then the build
+    # has no such file and nothing is skipped.
+    if [[ "$suite" == integration && -x "$coverage_build_dir/tests/taxbroker_parse_mode_tests" ]]; then
         "$coverage_build_dir/tests/taxbroker_parse_mode_tests"
     fi
 

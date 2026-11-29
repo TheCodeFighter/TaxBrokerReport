@@ -30,11 +30,19 @@ TEST(OrderedTasksTest, WorkerCountIsBoundedByFilesLimitAndHardware) {
     EXPECT_EQ(parseWorkerCount(8, 16, 8), 8U); // A high limit stops at the file count.
 }
 
+#if defined(_WIN32)
+TEST(OrderedTasksTest, RunOptionsParseFourFilesAtATimeByDefaultOnWindows) {
+    EXPECT_EQ(ApplicationRunOptions{}.mParseWorkerLimit, 4U);
+    EXPECT_EQ(kDefaultParseWorkerLimit, 4U);
+    EXPECT_TRUE(ApplicationRunOptions{}.mParseStartOrder.empty());
+}
+#else
 TEST(OrderedTasksTest, RunOptionsParseOneFileAtATimeByDefault) {
     EXPECT_EQ(ApplicationRunOptions{}.mParseWorkerLimit, 1U);
     EXPECT_EQ(kDefaultParseWorkerLimit, 1U);
     EXPECT_TRUE(ApplicationRunOptions{}.mParseStartOrder.empty());
 }
+#endif
 
 TEST(OrderedTasksTest, ResultsAreInTaskOrder) {
     const std::vector<TaskOutcome<int>> outcomes =

@@ -1490,7 +1490,7 @@ same facts.
 `ApplicationRun::start(request)` is the one operation behind the command and, later, the local API.
 It runs the stages one after the other, in a fixed order: the supplied ECB rate files, the
 supplied reference files, the parsers (a new parser object for each file; by default one file at
-a time, and with a higher worker limit in `ApplicationRunOptions` that many files at the same time
+a time on Linux and macOS and up to four on Windows, and with a higher worker limit in `ApplicationRunOptions` that many files at the same time
 on a bounded pool; the command and the server read the limit from `TBR_PARSE_WORKERS`, a whole
 number from 1 to 16, and keep the default for any other value; the results are taken in request
 order either way, and the position in the request is the source index), the merge (on the calling
