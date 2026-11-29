@@ -45,7 +45,8 @@ investment (one or several), the command asks whether to leave all of them out i
 
 Not yet available: a published release. CI builds the packages for Linux (x86-64 and arm64),
 Windows (x86-64) and macOS (Apple Silicon and Intel); see "Install on Linux", "Install on Windows"
-and "Install on macOS". The Windows and macOS packages are not signed yet.
+and "Install on macOS". A release has the two Windows programs signed (see
+[docs/code_signing.md](docs/code_signing.md)); the CI packages and the macOS app are not.
 
 ## Why TaxBrokerReport
 
@@ -106,8 +107,11 @@ release comes with the beta. It needs no installation and no other software.
    program from inside the zip.
 3. Double click `taxbroker_server.exe`. A black window shows a link, and your browser opens on it
    (the link works once, for 2 minutes; if the browser does not open, copy the link into it).
-4. The program has no publisher signature yet, so Windows may show "Windows protected your PC"
-   (SmartScreen). Click "More info", then "Run anyway". It appears only for the first start.
+4. The programs of a release are signed by SignPath Foundation (right click the `.exe`,
+   Properties, Digital Signatures). Windows can still show "Windows protected your PC"
+   (SmartScreen) for a new version that few people have started yet: click "More info", then "Run
+   anyway". It appears only for the first start. A file from the CI artifacts of a commit is not
+   signed, so its first start always shows it.
 
 Stop it with the "Quit the program" button in the page or by closing the black window; it also
 stops by itself as described above. The command line is `.\taxbroker.exe report --help` in the
@@ -199,7 +203,8 @@ If something fails, run the command again with `--log-level info` and send the l
 no amounts, names or file names); see [docs/logging.md](docs/logging.md).
 
 More detail: [docker/docker_doc.md](docker/docker_doc.md) (the Docker setup),
-[docs/development.md](docs/development.md) (builds, tests, checks and debug dumps) and
+[docs/development.md](docs/development.md) (builds, tests, checks and debug dumps),
+[docs/code_signing.md](docs/code_signing.md) (what is signed and how to check it) and
 [docs/logging.md](docs/logging.md) (logging).
 
 ## Disclaimer

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Reference copy of the SignPath artifact configuration of the project (the live copy is in
+  SignPath, under the project's "Artifact configurations"; keep the two equal).
+
+  The workflow `release.yml` uploads the Windows zip as a GitHub artifact, and a GitHub artifact is
+  itself a zip, so the structure is: artifact zip -> the package zip -> its one folder -> the two
+  programs. Only the two .exe files are signed (Authenticode); everything else is kept as it is.
+  Unconfirmed until the first trial run of `release.yml` (workflow_dispatch) has passed.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <zip-file path="TaxBrokerReport-*-windows-x86_64.zip">
+      <directory path="TaxBrokerReport-*-windows-x86_64">
+        <pe-file-set>
+          <include path="taxbroker.exe" />
+          <include path="taxbroker_server.exe" />
+          <authenticode-sign />
+        </pe-file-set>
+      </directory>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>

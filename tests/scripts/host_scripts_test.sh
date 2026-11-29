@@ -261,6 +261,41 @@ check_equal "11 resolve_path of an absolute link and a missing file" "$work/p/a/
 check_equal "11 resolve_path of a relative path" "$work/p/a/b" "$(cd "$work/p" && resolve_path link)"
 check_equal "11 resolve_path of /" "/" "$(resolve_path /)"
 
+# ---- 12. smoke_native_package.sh: the --signed option -----------------------------------------
+# The script stops on its arguments before it needs a Windows or macOS tool.
+: >"$work/TaxBrokerReport-0.0.0-windows-x86_64.zip"
+: >"$work/TaxBrokerReport-0.0.0-macos-arm64.dmg"
+
+with_path linux "" -- /bin/bash "$repo/scripts/smoke_native_package.sh" --signed
+check_equal "12 --signed without a file: exit status" "1" "$case_status"
+check_contains "12 --signed without a file: message" "PACKAGE_FILE is missing." "$work/output.txt"
+check_contains "12 --signed without a file: usage" \
+    "Usage: smoke_native_package.sh [--signed | --signed-test] PACKAGE_FILE" "$work/output.txt"
+
+with_path linux "" -- /bin/bash "$repo/scripts/smoke_native_package.sh" --bogus \
+    "$work/TaxBrokerReport-0.0.0-windows-x86_64.zip"
+check_equal "12 unknown option: exit status" "1" "$case_status"
+check_contains "12 unknown option: message" "Unknown option: --bogus" "$work/output.txt"
+
+with_path linux "" -- /bin/bash "$repo/scripts/smoke_native_package.sh" \
+    "$work/TaxBrokerReport-0.0.0-windows-x86_64.zip" "$work/TaxBrokerReport-0.0.0-macos-arm64.dmg"
+check_equal "12 two files: exit status" "1" "$case_status"
+check_contains "12 two files: message" "Only one PACKAGE_FILE is allowed." "$work/output.txt"
+
+with_path linux "" -- /bin/bash "$repo/scripts/smoke_native_package.sh" --signed \
+    "$work/TaxBrokerReport-0.0.0-macos-arm64.dmg"
+check_equal "12 --signed with a dmg: exit status" "1" "$case_status"
+check_contains "12 --signed with a dmg: message" \
+    "--signed and --signed-test check a Windows zip only (the macOS app is signed ad hoc)." \
+    "$work/output.txt"
+
+with_path linux "" -- /bin/bash "$repo/scripts/smoke_native_package.sh" --signed-test \
+    "$work/TaxBrokerReport-0.0.0-macos-arm64.dmg"
+check_equal "12 --signed-test with a dmg: exit status" "1" "$case_status"
+check_contains "12 --signed-test with a dmg: message" \
+    "--signed and --signed-test check a Windows zip only (the macOS app is signed ad hoc)." \
+    "$work/output.txt"
+
 [[ -n "${KEEP_OUTPUT:-}" ]] && cat "$work/output.txt"
 echo "==> $checks checks, $failures failed."
 [[ "$failures" -eq 0 ]]
