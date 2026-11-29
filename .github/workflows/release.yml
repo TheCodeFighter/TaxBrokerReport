@@ -58,10 +58,9 @@ jobs:
       contents: write
 
     steps:
-      # The packages are the artifacts of the Production image jobs (Linux x86-64 and arm64) and of
-      # the Package jobs (Windows, macOS arm64 and Intel) of the CI run above: the files that were
-      # tested are the files that are released. Every artifact goes to its own
-      # folder, because each has its own SHA256SUMS.
+      # The packages are the artifacts of the `Production` jobs of the CI run above (Linux x86-64
+      # and arm64, Windows, macOS arm64 and Intel): the files that were tested are the files that
+      # are released. Every artifact goes to its own folder, because each has its own SHA256SUMS.
       - name: Download the packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:

@@ -101,9 +101,9 @@ RUN --mount=type=cache,target=/deps \
 
 # Stage 3b: Release tests. The unit and integration tests on a Release build with the options of
 # the builder (Release, hardening flags, the real frontend embedded, the two programs linked
-# `-static-pie`), so the optimized code is tested, not only the Debug build. Nothing from this stage is shipped:
-# the image only has to build, and the step fails when a test fails. libxml2-dev is for the XSD
-# validation tests, as in the dev image. `scripts/build.sh release-tests` builds it.
+# `-static-pie`), so the optimized code is tested, not only the Debug build. Nothing from this
+# stage is shipped: the image only has to build, and the step fails when a test fails. libxml2-dev
+# is for the XSD validation tests, as in the dev image. `scripts/build.sh release-tests` builds it.
 FROM alpine:3.24 AS release-tests
 
 RUN apk add --no-cache \

@@ -2,8 +2,9 @@ name: Parse pool (native measurement)
 
 # Measures the parse pool against sequential parsing on the native Windows and macOS runners (macOS
 # on Apple Silicon and on Intel): the same report with TBR_PARSE_WORKERS=1 and =4, three rounds, and
-# the written forms compared byte by byte (scripts/parse_pool_measure.sh). The numbers decide the default worker limit of each
-# platform (docs/development.md, "Sequential parse against the parse pool"). Synthetic data only.
+# the written forms compared byte by byte (scripts/parse_pool_measure.sh). The numbers decide the
+# default worker limit of each platform (docs/development.md, "Sequential parse against the parse
+# pool"). Synthetic data only.
 # It runs by hand, or on a pull request that changes the measuring files.
 on:
   workflow_dispatch:
@@ -45,14 +46,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows
+          - name: Windows x86_64
             runner: windows-2022
             triplet: x64-windows-static
-          - name: macOS
+          - name: macOS arm64
             runner: macos-26
             triplet: arm64-osx
           # The last Intel image GitHub offers (retired in 2027).
-          - name: macOS Intel
+          - name: macOS x86_64
             runner: macos-15-intel
             triplet: x64-osx
     env:

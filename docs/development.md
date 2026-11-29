@@ -24,9 +24,9 @@ The `CI` GitHub Actions workflow runs on every pull request to `main` and after 
 `main`. It builds the development image once and compiles the Debug backend once. The tests,
 Valgrind and Cppcheck jobs load that build and compile nothing, so the failing category stays
 visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md). The
-`main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Production
-image (Linux x86_64)**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic
-parser)**, **Fuzz (IBKR parser)**, **Format check**, **Frontend**, **Browser tests**,
+`main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Production /
+Production image (Linux x86_64)**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade
+Republic parser)**, **Fuzz (IBKR parser)**, **Format check**, **Frontend**, **Browser tests**,
 **Coverage (current)**, **Coverage (baseline)** and **Coverage**. **Required
 issue reference** is a separate workflow; it requires the pull request's `Related issue` section
 to contain an issue reference or exactly `N/A`.
@@ -208,8 +208,12 @@ the folder listing when it ends.
   tar.gz and the AppImage (start, the page and the three assets, SIGHUP, SIGTERM, exit code 0, the
   launch file gone). The menu entry is validated by `desktop-file-validate` while the packages
   are made.
-- **CI.** All packages are built and checked by the jobs of `.github/workflows/ci.yml`, so one
-  run page lists the five package artifacts (30 days, every run, pull requests too):
+- **CI.** All packages are built and checked by the workflow `.github/workflows/production.yml`
+  (`Production`). The `CI` workflow calls it as the job `Production` (so every pull request, every
+  push to `main` and the release run it, and a check reads `Production / Production image
+  (Linux x86_64)`), and it can be started by hand on any branch (Actions, `Production`, `Run
+  workflow`; its checks are then named `Production image (<platform>)`). One run page lists the
+  five package artifacts (30 days, every run, pull requests too):
   `taxbroker-linux-x86_64-<commit>`, `taxbroker-linux-aarch64-<commit>`,
   `taxbroker-windows-x86_64-<commit>`, `taxbroker-macos-arm64-<commit>` and
   `taxbroker-macos-x86_64-<commit>`, each with its `SHA256SUMS`. The tests and packages of each
@@ -217,33 +221,36 @@ the folder listing when it ends.
 
   | Job | Linux x86-64 | Linux arm64 | Windows x86-64 | macOS arm64 | macOS x86-64 |
   | --- | --- | --- | --- | --- | --- |
-  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | `Development build (Linux arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
-  | Integration tests (Debug) | `Required tests` | `Development build (Linux arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
-  | Release build, unit and integration tests | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
-  | Package, smoke test, artifact | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
-  | Parse pool measurement (by hand) | `scripts/profile.sh` (Docker) | no | `Parse pool (Windows)` | `Parse pool (macOS)` | `Parse pool (macOS Intel)` |
+  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | no | `Development build (Windows x86_64)` | `Development build (macOS arm64)` | `Development build (macOS x86_64)` |
+  | Integration tests (Debug) | `Required tests` | no | `Development build (Windows x86_64)` | `Development build (macOS arm64)` | `Development build (macOS x86_64)` |
+  | Release build, unit and integration tests | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Production image (Windows x86_64)` | `Production image (macOS arm64)` | `Production image (macOS x86_64)` |
+  | Package, smoke test, artifact | `Production image (Linux x86_64)` | `Production image (Linux arm64)` | `Production image (Windows x86_64)` | `Production image (macOS arm64)` | `Production image (macOS x86_64)` |
+  | Parse pool measurement (by hand) | `scripts/profile.sh` (Docker) | no | `Parse pool (Windows x86_64)` | `Parse pool (macOS arm64)` | `Parse pool (macOS x86_64)` |
 
-  The native jobs and the `Package` jobs run the integration tests without the server suites
-  (`ServerTest`, `ServerRunTest`, `ServerStopTest`): those are built on Linux only (POSIX headers;
-  they put the launch file, the log and the profile in a test folder through the XDG variables,
-  which macOS ignores and Windows replaces by the system's folder). Valgrind, fuzzing, coverage, Cppcheck, the format
-  check and the browser tests (Chromium against the Linux x86-64 server) run on Linux x86-64
-  only. The job names above are kept stable, so a ruleset can name them as required checks.
-- **Linux jobs.** `Production image` runs on `ubuntu-latest` (`Production image (Linux x86_64)`)
-  and `ubuntu-24.04-arm` (`Production image (Linux arm64)`). Each builds the production image,
+  The Windows and macOS `Development build` and `Production image` jobs run the integration tests
+  without the server suites (`ServerTest`, `ServerRunTest`, `ServerStopTest`): those are built on
+  Linux only (POSIX headers; they put the launch file, the log and the profile in a test folder
+  through the XDG variables, which macOS ignores and Windows replaces by the system's folder).
+  Valgrind, fuzzing, coverage, Cppcheck, the format check and the browser tests (Chromium against
+  the Linux x86-64 server) run on Linux x86-64 only. The job names above are kept stable, so a
+  ruleset can name them as required checks.
+- **Linux jobs.** The job `linux` of `production.yml` runs on `ubuntu-latest`
+  (`Production image (Linux x86_64)`) and `ubuntu-24.04-arm` (`Production image (Linux arm64)`).
+  Each builds the production image,
   checks the hardening of the programs (`file`, `readelf`), runs the unit and integration tests on
   the Release build (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the
   optimized code with the hardening options and the real frontend, which the Debug jobs do not
   test), makes the packages with `scripts/package.sh` and checks them with
-  `scripts/smoke_package.sh`. The static binaries for the browser tests are x86-64 only.
-  `Development build (Linux arm64)` builds the Docker development image on the arm64 runner and
-  runs `scripts/build.sh docker-build` and the three test suites there.
-- **Windows and macOS packages.** The job `Frontend files` (`package-frontend`) builds the four
+  `scripts/smoke_package.sh`. The static binaries for the browser tests are x86-64 only; the
+  `Browser tests` job of `CI` waits for the whole `Production` job. There is no Debug build on
+  Linux arm64: its Release build runs the same unit and integration tests.
+- **Windows and macOS packages.** The job `Frontend files` (`frontend`) builds the four
   frontend files with the Dockerfile stage `frontend-dist`; the job `Check for related changes`
-  (`package-changes`) skips the package jobs in a pull request that changes only `docs/` or
+  (`changes`) skips the Windows and macOS jobs in a pull request that changes only `docs/` or
   Markdown files (a `frontend/` change runs them: the packages embed the frontend). Then one job
-  per package (`windows-2022` x86-64, `macos-26` arm64, `macos-15-intel` x86-64; the Intel label
-  is the last Intel image GitHub offers, retired in 2027, one field of the matrix) builds Release
+  per package (job `native`: `windows-2022` x86-64, `macos-26` arm64, `macos-15-intel` x86-64;
+  the Intel label is the last Intel image GitHub offers, retired in 2027, one field of the matrix)
+  builds Release
   with vcpkg and no cache, runs the unit, boundary and integration tests on that Release build,
   checks the programs (Windows: `dumpbin` for Control Flow Guard, CET, ASLR and no dependency on
   the C runtime DLLs; macOS: `minos 11.0`, the CPU with `lipo`, only system libraries with
@@ -425,8 +432,8 @@ limit stays 1 on Linux because real exports are small.
 Windows and macOS (system allocators) are measured by the workflow `Parse pool (native
 measurement)` (`.github/workflows/parse-pool.yml`, script `scripts/parse_pool_measure.sh`). It
 builds `taxbroker` in Release on `windows-2022`, `macos-26` (Apple Silicon) and `macos-15-intel`
-(Intel), generates 4 files of 50,000 rows
-(`scripts/profile_input.sh`, the same data as the `multi` workload), and runs the same report
+(Intel), generates 4 files of 50,000 rows (`scripts/profile_input.sh`, the same data as the
+`multi` workload), and runs the same report
 with `TBR_PARSE_WORKERS=1` and `=4` one after the other in every pair of runs, 5 pairs in each of
 3 rounds. It writes the median of each mode and round, their ratio (workers 4 / workers 1) and
 `forms identical: yes|no` (every written file compared byte by byte) to the job summary, and
@@ -456,8 +463,8 @@ default limit is 4. On macOS the pool is at best 8% faster and slower in round 2
 differ by up to a third among themselves, so the gain is smaller than the noise of the runner: its
 default stays 1, as on Linux.
 
-macOS on Intel (`macos-15-intel`) is measured by the same workflow (job `Parse pool (macOS Intel)`),
-but no run is in the table yet: its default stays 1 (the macOS default) until the three rounds
+macOS on Intel (`macos-15-intel`) is measured by the same workflow (job `Parse pool (macOS
+x86_64)`), but no run is in the table yet: its default stays 1 (the macOS default) until the three rounds
 show a faster pool.
 
 `ParseModeEquivalenceTest` (the whole application on the manual test files, once per parse mode)
@@ -475,7 +482,8 @@ Desktop on Windows and macOS. There is no native build script. Native builds exi
 Docker compiles only the Linux code, so the Windows and macOS branches (the secure private file,
 `BCryptGenRandom`, `getentropy`) and MSVC itself would never be built without them.
 
-The `Native build (Windows)` and `Native build (macOS)` jobs of `ci.yml` build the backend without
+The `Development build (Windows x86_64)`, `Development build (macOS arm64)` and `Development build
+(macOS x86_64)` jobs of `ci.yml` build the backend without
 Docker and run the tests. The runner labels are fixed (`windows-2022` with MSVC, `macos-26` with
 AppleClang on arm64) and are raised by hand: a `latest` label moves to a new image without notice.
 
