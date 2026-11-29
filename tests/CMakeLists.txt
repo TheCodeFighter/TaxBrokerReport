@@ -210,15 +210,25 @@ add_executable(taxbroker_integration_tests
     integration/mixed_broker_integration_test.cpp
     integration/processor_history_integration_test.cpp
     integration/reporting_year_integration_test.cpp
-    integration/server_mixed_run_test.cpp
-    integration/server_run_test.cpp
-    integration/server_stop_test.cpp
-    integration/server_test.cpp
     integration/unit_evidence_integration_test.cpp
     integration/statement_merger_integration_test.cpp
     integration/support_report_integration_test.cpp
     support/test_environment.cpp
 )
+
+# The four server suites (ServerTest, ServerRunTest, ServerStopTest and the mixed-upload file) use
+# POSIX headers and put the launch file, the log and the profile in a test folder through the XDG
+# variables: macOS ignores them and Windows replaces them by the system's folder, so a test cannot
+# redirect them there. They are built and run on Linux only (the native Windows and macOS jobs run
+# the other integration suites).
+if(UNIX AND NOT APPLE)
+    target_sources(taxbroker_integration_tests PRIVATE
+        integration/server_mixed_run_test.cpp
+        integration/server_run_test.cpp
+        integration/server_stop_test.cpp
+        integration/server_test.cpp
+    )
+endif()
 
 tbr_force_include_chrono_printers(taxbroker_integration_tests)
 

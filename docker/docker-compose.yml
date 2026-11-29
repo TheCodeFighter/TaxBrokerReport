@@ -52,7 +52,7 @@ services:
     volumes:
       - ../build/package:/out
 
-  # The unit tests on a Release build (scripts/build.sh release-tests): the build fails when a
+  # The unit and integration tests on a Release build (scripts/build.sh release-tests): the build fails when a
   # test fails; the image is not used.
   release-tests:
     image: taxbrokerreport-release-tests

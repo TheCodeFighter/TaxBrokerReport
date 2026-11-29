@@ -99,9 +99,9 @@ RUN --mount=type=cache,target=/deps \
     cmake --build build --target taxbroker taxbroker_server -j$(nproc) && \
     strip build/src/taxbroker build/src/taxbroker_server
 
-# Stage 3b: Release tests. The unit tests on a Release build with the options of the builder
-# (Release, hardening flags, the real frontend embedded, the two programs linked `-static-pie`),
-# so the optimized code is tested, not only the Debug build. Nothing from this stage is shipped:
+# Stage 3b: Release tests. The unit and integration tests on a Release build with the options of
+# the builder (Release, hardening flags, the real frontend embedded, the two programs linked
+# `-static-pie`), so the optimized code is tested, not only the Debug build. Nothing from this stage is shipped:
 # the image only has to build, and the step fails when a test fails. libxml2-dev is for the XSD
 # validation tests, as in the dev image. `scripts/build.sh release-tests` builds it.
 FROM alpine:3.24 AS release-tests
@@ -133,8 +133,10 @@ RUN --mount=type=cache,target=/deps \
         echo "Configure failed, maybe a dependency download. Retrying in $wait_seconds s..."; \
         sleep "$wait_seconds"; \
     done && \
-    cmake --build build --target taxbroker_unit_tests taxbroker taxbroker_server -j$(nproc) && \
-    ctest --test-dir build -L '^unit$' --output-on-failure --no-tests=error --timeout 120
+    cmake --build build --target taxbroker_unit_tests taxbroker_integration_tests \
+        taxbroker_parse_mode_tests taxbroker taxbroker_server -j$(nproc) && \
+    ctest --test-dir build -L '^(unit|integration)$' --output-on-failure --no-tests=error \
+        --timeout 120
 
 # Stage 4: Production
 FROM alpine:3.24 AS prod

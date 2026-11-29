@@ -44,7 +44,7 @@ investment (one or several), the command asks whether to leave all of them out i
 `scripts/report.sh --command-help` lists every case.
 
 Not yet available: a published release. CI builds the packages for Linux (x86-64 and arm64),
-Windows (x64) and macOS (Apple Silicon and Intel); see "Install on Linux", "Install on Windows"
+Windows (x86-64) and macOS (Apple Silicon and Intel); see "Install on Linux", "Install on Windows"
 and "Install on macOS". The Windows and macOS packages are not signed yet.
 
 ## Why TaxBrokerReport
@@ -95,12 +95,12 @@ packages hold the disclaimer below in their README and licence files.
 
 ## Install on Windows
 
-The Windows package is one zip, `TaxBrokerReport-2.0.0-windows-x64.zip`, for 64-bit Windows 10
-(version 1903 or newer) and Windows 11, plus `SHA256SUMS`. CI makes it for every change to `main`
-(the artifact `taxbroker-windows-x64-<commit>`); the first published release comes with the beta.
-It needs no installation and no other software.
+The Windows package is one zip, `TaxBrokerReport-2.0.0-windows-x86_64.zip`, for 64-bit Windows 10
+(version 1903 or newer) and Windows 11, plus `SHA256SUMS`. CI makes it for every pull request and
+every change to `main` (the artifact `taxbroker-windows-x86_64-<commit>`); the first published
+release comes with the beta. It needs no installation and no other software.
 
-1. Check the file. In PowerShell: `certutil -hashfile TaxBrokerReport-2.0.0-windows-x64.zip SHA256`
+1. Check the file. In PowerShell: `certutil -hashfile TaxBrokerReport-2.0.0-windows-x86_64.zip SHA256`
    prints a number that must equal the line of that file in `SHA256SUMS`.
 2. Unpack the zip (right click, "Extract All") into a folder of your choice. Do not start the
    program from inside the zip.

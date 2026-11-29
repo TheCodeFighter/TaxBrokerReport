@@ -208,40 +208,62 @@ the folder listing when it ends.
   tar.gz and the AppImage (start, the page and the three assets, SIGHUP, SIGTERM, exit code 0, the
   launch file gone). The menu entry is validated by `desktop-file-validate` while the packages
   are made.
-- **CI.** The `Production image` job runs on two runners, `ubuntu-latest` (x86-64) and
-  `ubuntu-24.04-arm` (named `Production image (arm64)`, not a required check). Each builds the
-  production image, checks the hardening of the programs (`file`, `readelf`), runs the unit tests
-  on the Release build (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the
-  optimized code with the hardening options and the real frontend, which the Debug jobs do not
-  test), makes the packages with `scripts/package.sh` and checks them with
-  `scripts/smoke_package.sh`; a push to `main` uploads `build/package/` as the artifact
-  `taxbroker-linux-<cpu>-<commit>`. The static binaries for the browser tests are x86-64 only.
-- **Windows and macOS packages.** `.github/workflows/native-packages.yml` runs on every pull
-  request (not one that changes only `docs/` or Markdown files), every push to `main`, by hand and
-  in the release workflow; it is not a required check. The job `Frontend files` builds the four
-  frontend files with the Dockerfile stage `frontend-dist`. Then one job per package
-  (`windows-2022` x64, `macos-26` arm64, `macos-15-intel` x86-64; the Intel label is the last Intel
-  image GitHub offers, retired in 2027, one field of the matrix) builds Release with vcpkg and no
-  cache, runs the unit, boundary and parse mode tests on that Release build, checks the programs
-  (Windows: `dumpbin` for Control Flow Guard, CET, ASLR and no dependency on the C runtime DLLs;
-  macOS: `minos 11.0`, the CPU with `lipo`, only system libraries with `otool -L`, no link warning
-  about a newer macOS version; both: no build machine folder in the programs), makes the package
-  (`packaging/windows/make_package.sh`: one zip with the two `.exe`, the licence, the notices and
-  the README; `packaging/macos/make_package.sh`: `TaxBrokerReport.app` signed ad hoc in a `.dmg`
-  with a link to Applications), checks it with `scripts/smoke_native_package.sh` (the files,
-  `--version`, the report against the golden Doh-KDVP file, the server with the real frontend, the
-  login, the Quit request and exit code 0; macOS also the signature, the property list and a stop
-  by SIGTERM) and uploads it with its `SHA256SUMS` as `taxbroker-windows-x64-<commit>`,
-  `taxbroker-macos-arm64-<commit>` or `taxbroker-macos-x86_64-<commit>`. The Release build sets
-  `_MSVC_STL_HARDENING` (Visual Studio 2022 17.14 or newer is required), the libc++ fast hardening
-  mode, `/Brepro` and the path maps that keep the build folders out of the programs.
-  The Windows programs carry an icon and version information (`resources/windows/`), the app
-  has the bundle id `io.github.thecodefighter.taxbrokerreport` and the minimum macOS 11.0. Nothing
-  is signed yet: the README of each package tells how to open the first start.
+- **CI.** All packages are built and checked by the jobs of `.github/workflows/ci.yml`, so one
+  run page lists the five package artifacts (30 days, every run, pull requests too):
+  `taxbroker-linux-x86_64-<commit>`, `taxbroker-linux-aarch64-<commit>`,
+  `taxbroker-windows-x86_64-<commit>`, `taxbroker-macos-arm64-<commit>` and
+  `taxbroker-macos-x86_64-<commit>`, each with its `SHA256SUMS`. The tests and packages of each
+  platform:
+
+  | Job | Linux x86-64 | Linux arm64 | Windows x86-64 | macOS arm64 | macOS x86-64 |
+  | --- | --- | --- | --- | --- | --- |
+  | Debug build, unit and boundary tests | `Required tests` (unit), `Development build` (boundary) | `Development build (arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
+  | Integration tests (Debug) | `Required tests` | `Development build (arm64)` | `Native build (Windows)` | `Native build (macOS)` | `Native build (macOS Intel)` |
+  | Release build, unit and integration tests | `Production image` | `Production image (arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
+  | Package, smoke test, artifact | `Production image` | `Production image (arm64)` | `Package (Windows x86_64)` | `Package (macOS arm64)` | `Package (macOS x86_64)` |
+  | Parse pool measurement (by hand) | `scripts/profile.sh` (Docker) | no | `Parse pool (Windows)` | `Parse pool (macOS)` | `Parse pool (macOS Intel)` |
+
+  The native jobs and the `Package` jobs run the integration tests without the server suites
+  (`ServerTest`, `ServerRunTest`, `ServerStopTest`): those are built on Linux only (POSIX headers;
+  they put the launch file, the log and the profile in a test folder through the XDG variables,
+  which macOS ignores and Windows replaces by the system's folder). Valgrind, fuzzing, coverage, Cppcheck, the format
+  check and the browser tests (Chromium against the Linux x86-64 server) run on Linux x86-64
+  only. The job names above are kept stable, so a ruleset can name them as required checks.
+- **Linux jobs.** `Production image` runs on `ubuntu-latest` (x86-64) and `ubuntu-24.04-arm`
+  (named `Production image (arm64)`). Each builds the production image, checks the hardening of the
+  programs (`file`, `readelf`), runs the unit and integration tests on the Release build
+  (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the optimized code with
+  the hardening options and the real frontend, which the Debug jobs do not test), makes the
+  packages with `scripts/package.sh` and checks them with `scripts/smoke_package.sh`. The static
+  binaries for the browser tests are x86-64 only. `Development build (arm64)` builds the Docker
+  development image on the arm64 runner and runs `scripts/build.sh docker-build` and the three
+  test suites there.
+- **Windows and macOS packages.** The job `Frontend files` (`package-frontend`) builds the four
+  frontend files with the Dockerfile stage `frontend-dist`; the job `Check for related changes`
+  (`package-changes`) skips the package jobs in a pull request that changes only `docs/` or
+  Markdown files (a `frontend/` change runs them: the packages embed the frontend). Then one job
+  per package (`windows-2022` x86-64, `macos-26` arm64, `macos-15-intel` x86-64; the Intel label
+  is the last Intel image GitHub offers, retired in 2027, one field of the matrix) builds Release
+  with vcpkg and no cache, runs the unit, boundary and integration tests on that Release build,
+  checks the programs (Windows: `dumpbin` for Control Flow Guard, CET, ASLR and no dependency on
+  the C runtime DLLs; macOS: `minos 11.0`, the CPU with `lipo`, only system libraries with
+  `otool -L`, no link warning about a newer macOS version; both: no build machine folder in the
+  programs), makes the package (`packaging/windows/make_package.sh`: one zip with the two `.exe`,
+  the licence, the notices and the README; `packaging/macos/make_package.sh`:
+  `TaxBrokerReport.app` signed ad hoc in a `.dmg` with a link to Applications), checks it with
+  `scripts/smoke_native_package.sh` (the files, `--version`, the report against the golden
+  Doh-KDVP file, the server with the real frontend, the login, the Quit request and exit code 0;
+  macOS also the signature, the property list and a stop by SIGTERM) and uploads it with its
+  `SHA256SUMS`. The Release build sets `_MSVC_STL_HARDENING` (Visual Studio 2022 17.14 or newer is
+  required), the libc++ fast hardening mode, `/Brepro` and the path maps that keep the build
+  folders out of the programs. The Windows programs carry an icon and version information
+  (`resources/windows/`), the app has the bundle id `io.github.thecodefighter.taxbrokerreport` and
+  the minimum macOS 11.0. Nothing is signed yet: the README of each package tells how to open the
+  first start.
 - **Release.** `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
   the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI (`workflow_call`; the
-  coverage jobs run on pull requests only) and the native packages workflow in parallel, and makes
-  a draft GitHub Release from the packages they built and checked: nine package files (Linux
+  coverage jobs run on pull requests only; the packages of all platforms are jobs of the CI), and
+  makes a draft GitHub Release from the packages it built and checked: nine package files (Linux
   x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files) and one
   `SHA256SUMS` over them, written after every artifact's own sums were checked. The workflow
   publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the
@@ -402,7 +424,8 @@ limit stays 1 on Linux because real exports are small.
 
 Windows and macOS (system allocators) are measured by the workflow `Parse pool (native
 measurement)` (`.github/workflows/parse-pool.yml`, script `scripts/parse_pool_measure.sh`). It
-builds `taxbroker` in Release on `windows-2022` and `macos-26`, generates 4 files of 50,000 rows
+builds `taxbroker` in Release on `windows-2022`, `macos-26` (Apple Silicon) and `macos-15-intel`
+(Intel), generates 4 files of 50,000 rows
 (`scripts/profile_input.sh`, the same data as the `multi` workload), and runs the same report
 with `TBR_PARSE_WORKERS=1` and `=4` one after the other in every pair of runs, 5 pairs in each of
 3 rounds. It writes the median of each mode and round, their ratio (workers 4 / workers 1) and
@@ -421,7 +444,7 @@ below 0.9) and the forms are identical; otherwise it stays 1. Measured on the CI
 
 | Platform | CPUs | Round | 1 worker | 4 workers | Ratio 4 / 1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Windows (`windows-2022`, x64) | 4 | 1 | 2,298 ms | 1,926 ms | 0.838 |
+| Windows (`windows-2022`, x86-64) | 4 | 1 | 2,298 ms | 1,926 ms | 0.838 |
 | Windows | 4 | 2 | 2,282 ms | 1,908 ms | 0.836 |
 | Windows | 4 | 3 | 2,267 ms | 1,923 ms | 0.848 |
 | macOS (`macos-26`, arm64) | 3 | 1 | 1,211 ms | 1,167 ms | 0.964 |
@@ -432,6 +455,10 @@ The forms were identical on both. Windows is about 16% faster on the pool in eve
 default limit is 4. On macOS the pool is at best 8% faster and slower in round 2, and the rounds
 differ by up to a third among themselves, so the gain is smaller than the noise of the runner: its
 default stays 1, as on Linux.
+
+macOS on Intel (`macos-15-intel`) is measured by the same workflow (job `Parse pool (macOS Intel)`),
+but no run is in the table yet: its default stays 1 (the macOS default) until the three rounds
+show a faster pool.
 
 `ParseModeEquivalenceTest` (the whole application on the manual test files, once per parse mode)
 is its own program, `taxbroker_parse_mode_tests`, so the native Windows and macOS jobs build and
@@ -519,9 +546,10 @@ allocation hook cannot work gets a listed `Not built yet:` skip instead of a sil
 - **Server integration tests:** `ServerTest`, `ServerStopTest`, `ServerRunTest` and
   `ServerMixedRunTest` build and run on Linux only. They put the launch file, the log and the
   profile in a test folder through the XDG variables; macOS ignores them and Windows takes the
-  folder from the system, which a test cannot change. The native jobs build the unit tests and
-  the two programs; the opener, the socket handle and the console close have unit tests of their
-  own there.
+  folder from the system, which a test cannot change (`tests/CMakeLists.txt` adds the four files
+  only on Linux). The native jobs build the unit tests, the other integration tests and the two
+  programs; the opener, the socket handle and the console close have unit tests of their own
+  there.
 - **UTF-8:** `resources/windows/taxbroker.manifest` (the active code page UTF-8 and long paths) is
   linked into `taxbroker`, `taxbroker_server` and both test programs, so `argv`, `path::string()` and
   spdlog's file names are UTF-8 on Windows 10 version 1903 or newer. `utf8FromPath` and

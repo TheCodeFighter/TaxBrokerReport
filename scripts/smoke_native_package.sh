@@ -124,8 +124,8 @@ native_path() {
 
 # The expected name and the programs of the package.
 if [[ "$system" == "windows" ]]; then
-    cpu="x64"
-    expected_name="TaxBrokerReport-$version-windows-x64.zip"
+    cpu="x86_64"
+    expected_name="TaxBrokerReport-$version-windows-x86_64.zip"
     cli_name="taxbroker.exe"
     server_name="taxbroker_server.exe"
 else
@@ -172,13 +172,13 @@ if [[ "$system" == "windows" ]]; then
 
     top="$(ls -1 "$work/unpacked")"
 
-    if [[ "$top" == "TaxBrokerReport-$version-windows-x64" ]]; then
-        pass "one folder TaxBrokerReport-$version-windows-x64"
+    if [[ "$top" == "TaxBrokerReport-$version-windows-x86_64" ]]; then
+        pass "one folder TaxBrokerReport-$version-windows-x86_64"
     else
         fail "the zip holds: $top"
     fi
 
-    program_dir="$work/unpacked/TaxBrokerReport-$version-windows-x64"
+    program_dir="$work/unpacked/TaxBrokerReport-$version-windows-x86_64"
     expected_files="$(printf '%s\n' LICENSE.txt README.txt THIRD_PARTY_NOTICES.txt taxbroker.exe taxbroker_server.exe)"
 else
     mount_dir="$work/mount"

@@ -6,7 +6,7 @@
 #
 # Usage: make_package.sh PROGRAM_DIR OUTPUT_DIR
 #   PROGRAM_DIR  the folder with taxbroker.exe and taxbroker_server.exe (build/<dir>/src/Release)
-#   OUTPUT_DIR   the folder for TaxBrokerReport-<version>-windows-x64.zip (made if it is missing)
+#   OUTPUT_DIR   the folder for TaxBrokerReport-<version>-windows-x86_64.zip (made if it is missing)
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +64,7 @@ if [[ -z "$seven_zip" ]]; then
     exit 1
 fi
 
-folder="TaxBrokerReport-$version-windows-x64"
+folder="TaxBrokerReport-$version-windows-x86_64"
 zip_name="$folder.zip"
 mkdir -p "$work/$folder"
 

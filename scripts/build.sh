@@ -17,9 +17,9 @@ Usage: build.sh [dev|image|e2e-image|docker-build|prod|release-tests]
     docker-build   Build the dev image, then run the dev build.
     prod           Build the production image and copy its static taxbroker and
                    taxbroker_server binaries to build/static.
-    release-tests  Build the unit tests on the Release build of the production image
-                   (static-pie programs, hardening options) and run them; fails when a
-                   test fails. Needs no dev image.
+    release-tests  Build the unit and integration tests on the Release build of the
+                   production image (static-pie programs, hardening options) and run
+                   them; fails when a test fails. Needs no dev image.
 EOF
 }
 
