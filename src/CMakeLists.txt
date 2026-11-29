@@ -399,9 +399,11 @@ target_link_libraries(taxbroker_public_header_check PRIVATE
     spdlog::spdlog
 )
 
-# The production build (docker/Dockerfile) links both executables fully static: the Alpine build
-# uses musl, so a dynamic binary would not run on other Linux systems, and a static one runs on any
-# x86-64 Linux. The development, coverage and test builds stay dynamic.
+# The production build (docker/Dockerfile) links both executables fully static and position
+# independent (`-static-pie`, so the load address changes on every start): the Alpine build uses
+# musl, so a dynamic binary would not run on other Linux systems, and a static one runs on any
+# x86-64 Linux. The development, coverage and test builds stay dynamic. The hardening options
+# (relro, now, stack protector, fortify) are in the top-level CMakeLists.txt.
 option(TAXBROKER_STATIC "Link taxbroker and taxbroker_server fully static" OFF)
 
 # The native start opens the app in a browser app window (own profile, no tabs). OFF builds the
@@ -415,6 +417,6 @@ else()
 endif()
 
 if(TAXBROKER_STATIC)
-    target_link_options(taxbroker PRIVATE -static)
-    target_link_options(taxbroker_server PRIVATE -static)
+    target_link_options(taxbroker PRIVATE -static-pie)
+    target_link_options(taxbroker_server PRIVATE -static-pie)
 endif()

@@ -353,13 +353,41 @@ jobs:
       - name: Build production image
         run: scripts/build.sh prod
 
-      - name: Check that the binaries are static
+      # Static and position independent (ASLR moves the program), the relocation table read-only
+      # after the start, no executable stack. Every failed check is named; the step fails after
+      # all binaries are checked.
+      - name: Check the hardening of the static binaries
         run: |
           set -euo pipefail
 
+          failed=0
+
+          check() {
+            local binary="$1" description="$2"
+            shift 2
+
+            if ! "$@"; then
+              echo "::error::${binary}: ${description}"
+              failed=1
+            fi
+          }
+
           for binary in build/static/taxbroker build/static/taxbroker_server; do
-            file "$binary" | grep -q 'statically linked'
+            check "$binary" "is not 'static-pie linked'" \
+              bash -c 'file "$1" | grep -q "static-pie linked"' _ "$binary"
+            check "$binary" "ELF type is not DYN" \
+              bash -c 'readelf -h "$1" | grep -Eq "Type:[[:space:]]+DYN"' _ "$binary"
+            check "$binary" "has an INTERP segment (not fully static)" \
+              bash -c '! readelf -lW "$1" | grep -q " INTERP "' _ "$binary"
+            check "$binary" "has no GNU_RELRO segment" \
+              bash -c 'readelf -lW "$1" | grep -q " GNU_RELRO "' _ "$binary"
+            check "$binary" "GNU_STACK is not RW (executable stack)" \
+              bash -c 'readelf -lW "$1" | grep " GNU_STACK " | grep -Eq "[[:space:]]RW[[:space:]]"' _ "$binary"
+            check "$binary" "has no BIND_NOW" \
+              bash -c 'readelf -d "$1" | grep -q "BIND_NOW"' _ "$binary"
           done
+
+          exit "$failed"
 
       # The tar.gz, the .deb and the AppImage, made from the production image's binaries. The same
       # script makes them on the maintainer's computer.
