@@ -1,9 +1,10 @@
 name: Release
 
-# A pushed tag `v<version>` runs the whole CI (tests on every platform, the Linux, Windows and macOS
-# packages, Valgrind, Cppcheck, fuzzing, format, frontend and browser tests; the coverage jobs run
-# on pull requests only), and then leaves the packages that it built and checked (Linux x86-64 and
-# arm64, Windows x86-64, macOS Apple Silicon and Intel) in a DRAFT GitHub Release. Nothing is
+# A pushed tag `v<version>` runs the whole CI (tests on every platform, Valgrind, Cppcheck, fuzzing,
+# format and frontend; the coverage jobs run on pull requests only) and the `Production` workflow
+# (the Release builds, the packages of every platform and the browser tests) in parallel, and then
+# leaves the packages that the second built and checked (Linux x86-64 and arm64, Windows x86-64,
+# macOS Apple Silicon and Intel) in a DRAFT GitHub Release. Nothing is
 # published: the maintainer reads the draft in GitHub (Releases) and publishes it by hand. The tag
 # must be `v` plus the version of CMakeLists.txt, so the footer of the application shows exactly
 # the released version.
@@ -48,9 +49,18 @@ jobs:
       contents: read
       pull-requests: write
 
+  # Builds, tests, checks and packages every platform in Release and runs the browser tests, in
+  # parallel with `ci`. The same workflow as for a push to main.
+  production:
+    name: Production
+    needs: check-tag
+    uses: ./.github/workflows/production.yml
+    permissions:
+      contents: read
+
   draft-release:
     name: Draft release
-    needs: ci
+    needs: [ci, production]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -58,8 +68,8 @@ jobs:
       contents: write
 
     steps:
-      # The packages are the artifacts of the `Production` jobs of the CI run above (Linux x86-64
-      # and arm64, Windows, macOS arm64 and Intel): the files that were tested are the files that
+      # The packages are the artifacts of the `Production` workflow above (Linux x86-64 and
+      # arm64, Windows, macOS arm64 and Intel): the files that were tested are the files that
       # are released. Every artifact goes to its own folder, because each has its own SHA256SUMS.
       - name: Download the packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

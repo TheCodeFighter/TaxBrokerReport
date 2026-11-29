@@ -24,10 +24,11 @@ The `CI` GitHub Actions workflow runs on every pull request to `main` and after 
 `main`. It builds the development image once and compiles the Debug backend once. The tests,
 Valgrind and Cppcheck jobs load that build and compile nothing, so the failing category stays
 visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md). The
-`main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Production /
-Production image (Linux x86_64)**, **Required tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade
-Republic parser)**, **Fuzz (IBKR parser)**, **Format check**, **Frontend**, **Browser tests**,
-**Coverage (current)**, **Coverage (baseline)** and **Coverage**. **Required
+`main` ruleset **Required CI checks** requires **Dev image**, **Development build**, **Required
+tests**, **Valgrind**, **Cppcheck**, **Fuzz (Trade Republic parser)**, **Fuzz (IBKR parser)**,
+**Format check**, **Frontend**, **Coverage (current)**, **Coverage (baseline)** and **Coverage**
+(the `CI` workflow), and **Production image (Linux x86_64)** and **Browser tests** (the
+`Production` workflow, see "Packages" below). **Required
 issue reference** is a separate workflow; it requires the pull request's `Related issue` section
 to contain an issue reference or exactly `N/A`.
 
@@ -208,12 +209,11 @@ the folder listing when it ends.
   tar.gz and the AppImage (start, the page and the three assets, SIGHUP, SIGTERM, exit code 0, the
   launch file gone). The menu entry is validated by `desktop-file-validate` while the packages
   are made.
-- **CI.** All packages are built and checked by the workflow `.github/workflows/production.yml`
-  (`Production`). The `CI` workflow calls it as the job `Production` (so every pull request, every
-  push to `main` and the release run it, and a check reads `Production / Production image
-  (Linux x86_64)`), and it can be started by hand on any branch (Actions, `Production`, `Run
-  workflow`; its checks are then named `Production image (<platform>)`). One run page lists the
-  five package artifacts (30 days, every run, pull requests too):
+- **CI.** All packages are built and checked by their own workflow,
+  `.github/workflows/production.yml` (`Production`). It runs on every pull request and every push
+  to `main`, next to `CI`, and can be started by hand on any branch (Actions, `Production`, `Run
+  workflow`); the release workflow calls it too. Its checks are named `Production image
+  (<platform>)` and `Browser tests`. One run page lists the five package artifacts (30 days, every run, pull requests too):
   `taxbroker-linux-x86_64-<commit>`, `taxbroker-linux-aarch64-<commit>`,
   `taxbroker-windows-x86_64-<commit>`, `taxbroker-macos-arm64-<commit>` and
   `taxbroker-macos-x86_64-<commit>`, each with its `SHA256SUMS`. The tests and packages of each
@@ -242,8 +242,9 @@ the folder listing when it ends.
   optimized code with the hardening options and the real frontend, which the Debug jobs do not
   test), makes the packages with `scripts/package.sh` and checks them with
   `scripts/smoke_package.sh`. The static binaries for the browser tests are x86-64 only; the
-  `Browser tests` job of `CI` waits for the whole `Production` job. There is no Debug build on
-  Linux arm64: its Release build runs the same unit and integration tests.
+  `Browser tests` job of `Production` waits for the two Linux jobs, not for Windows and macOS,
+  and builds the dev image and the browser test image itself (`CI` does not share its dev image
+  with another workflow). There is no Debug build on Linux arm64: its Release build runs the same unit and integration tests.
 - **Windows and macOS packages.** The job `Frontend files` (`frontend`) builds the four
   frontend files with the Dockerfile stage `frontend-dist`; the job `Check for related changes`
   (`changes`) skips the Windows and macOS jobs in a pull request that changes only `docs/` or
@@ -268,9 +269,9 @@ the folder listing when it ends.
   the minimum macOS 11.0. Nothing is signed yet: the README of each package tells how to open the
   first start.
 - **Release.** `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
-  the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI (`workflow_call`; the
-  coverage jobs run on pull requests only; the packages of all platforms are jobs of the CI), and
-  makes a draft GitHub Release from the packages it built and checked: nine package files (Linux
+  the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI and the `Production`
+  workflow in parallel (both `workflow_call`; the coverage jobs run on pull requests only), and
+  makes a draft GitHub Release from the packages that `Production` built and checked: nine package files (Linux
   x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files) and one
   `SHA256SUMS` over them, written after every artifact's own sums were checked. The workflow
   publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the

@@ -164,25 +164,31 @@ Dev image ─┬─ Development build ─┬─ Required tests   (test.sh --reus
            ├─ Fuzz (IBKR parser)            (fuzz.sh --target ibkr, 240 s, own sanitizer build)
            └─ Coverage (current) ─┬─ coverage      (pull requests only)
               Coverage (baseline) ┘
-Production ── Browser tests   (e2e.sh; also needs Dev image; only when related files change)
-(production.yml, also by hand: Production image for Linux x86_64 and arm64, Windows x86_64,
- macOS arm64 and x86_64, each its own Release build)
+```
+
+The `Production` workflow (`.github/workflows/production.yml`; every pull request and push to
+`main`, by hand, and the release workflow) is separate from `CI`:
+
+```text
+Production image (Linux x86_64) ─┬─ Browser tests   (e2e.sh; builds its own dev image; only when
+Production image (Linux arm64)  ─┘                   related files change)
+Production image (Windows x86_64), (macOS arm64), (macOS x86_64): their own Release builds
 ```
 
 - `Dev image` runs `build.sh image` and uploads the image as a compressed artifact. A build tree
   must run in the exact image that compiled it, so the image is shared, not rebuilt per job.
 - `Development build` loads the image, runs `build.sh dev`, and uploads `build/dev` as a tar
   archive (it keeps the executable bits; the artifact upload alone does not).
-- Artifacts are kept for one day, except the static binaries (30 days). A new push to a pull
+- Artifacts are kept for one day, except the packages (30 days). A new push to a pull
   request cancels its older run.
 - The `Frontend` job runs `scripts/frontend.sh` in the dev image. A pull request runs it only when
   `frontend/`, the two frontend scripts, `scripts/lib.sh`, `docker/`, `resources/i18n/` or the
   workflow change; a push
   to `main` always runs it. The job always reports a result (it succeeds when the steps are
   skipped), so it is a required check like the others.
-- The `Browser tests` job needs `Dev image` and `Production` (the whole workflow `production.yml`,
-  which the `CI` workflow calls). It builds the `e2e` image on
-  top of the loaded dev image, takes the static binaries that `Production image (Linux x86_64)`
+- The `Browser tests` job (workflow `Production`) needs the two Linux `Production image` jobs. It
+  builds the dev image (`build.sh image`; the `Dev image` artifact belongs to the `CI` run) and the
+  `e2e` image on top of it, takes the static binaries that `Production image (Linux x86_64)`
   saved as the artifact `static-binaries` (one day), and runs `scripts/e2e.sh --reuse-build`. A pull request runs
   the steps only when `frontend/`, `src/`, `include/`, `resources/`, `docker/`, `CMakeLists.txt`,
   the scripts `e2e.sh`, `build.sh`, `lib.sh` and `frontend.sh`, `tests/test_data/manual/` or the

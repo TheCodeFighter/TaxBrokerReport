@@ -1,19 +1,33 @@
 name: Production
 
-# Builds, tests, checks and packages the programs for every platform, in Release: Linux (x86-64 and
-# arm64: the static production image, a tar.gz, a .deb and an AppImage each), Windows (x86-64: a
-# zip) and macOS (Apple Silicon and Intel: a .dmg each). Every job uploads its package with its
-# SHA256SUMS as the artifact `taxbroker-<platform>-<commit>` (30 days), so one run page lists the
-# five packages.
+# The Release builds and packages for every platform: Linux (x86-64 and arm64: the static
+# production image, a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS
+# (Apple Silicon and Intel: a .dmg each). Each job tests the Release build, checks the programs,
+# makes the package, starts it and uploads it with its SHA256SUMS as the artifact
+# `taxbroker-<platform>-<commit>` (30 days), so one run page lists the five packages. The browser
+# tests run the static server of the Linux x86-64 job.
 #
-# It is part of the `CI` workflow (so of every pull request, every push to main and the release
-# workflow) and can be started by hand (Actions, Production, Run workflow) on any branch.
+# It runs on every pull request to main and every push to main (next to the `CI` workflow, which
+# has the Debug builds, the tests and the other checks), by hand (Actions, Production, Run
+# workflow) on any branch, and in the release workflow, which needs it and `CI` before it makes
+# the draft release.
 on:
-  workflow_call:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels its older run. Runs on main are never cancelled.
+concurrency:
+  group: production-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The Windows and macOS jobs (`native`): built in Release on their own systems; the Release
@@ -475,3 +489,84 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+
+  # The browser tests (frontend/e2e): Chromium drives the page against the static
+  # taxbroker_server of the Linux x86-64 job. They run in the e2e image (the dev image plus
+  # Chromium), which this job builds itself: the dev image is not shared with the `CI` workflow. A
+  # pull request runs the steps only when a file that the page, the server or the tests depend on changes; a push to
+  # main always runs them. The job itself always runs and reports success when the steps are
+  # skipped, so the main-branch protection rule can require it.
+  browser-tests:
+    # Keep this name stable: the main-branch protection rule should require this check.
+    name: Browser tests
+    needs: linux
+    # The static binaries come from the Linux x86-64 job; a failed arm64 job does not hide the
+    # browser tests (a failed x86-64 job does: the download finds no binaries).
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          watched='^(frontend/.*|src/.*|include/.*|resources/.*|docker/.*|CMakeLists\.txt'
+          watched+='|scripts/(e2e|build|lib|frontend)\.sh|tests/test_data/manual/.*'
+          watched+='|\.github/(workflows/production\.yml|actions/.*))$'
+
+          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "Skipped: no change that the browser tests depend on."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the development image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh image
+
+      - name: Build the browser test image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh e2e-image
+
+      - name: Download the static binaries
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: static-binaries
+          path: ${{ runner.temp }}/static-binaries
+
+      - name: Unpack the static binaries
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir -p build/static
+          tar -C build/static -xf "$RUNNER_TEMP/static-binaries/static-binaries.tar"
+
+      - name: Install the frontend packages
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/frontend.sh install
+
+      - name: Run the browser tests
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/e2e.sh --reuse-build
+
+      - name: Upload the screenshots of failed tests
+        if: failure() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-test-screenshots
+          path: runtime/e2e/
+          if-no-files-found: ignore
+          retention-days: 7
