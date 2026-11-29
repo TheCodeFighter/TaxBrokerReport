@@ -57,7 +57,7 @@ the program) and stripped, so they run on any x86-64 Linux and the image needs n
 libraries. Every Linux build (also the tests, Valgrind and coverage) is compiled with the
 hardening options in the top-level `CMakeLists.txt` (stack protector, `_GLIBCXX_ASSERTIONS`,
 `BIND_NOW`, no executable stack, and fortify level 3, which acts only in the optimized builds,
-not in the Debug test builds); the CI job `Production image` checks the
+not in the Debug test builds); the CI jobs `Production image (Linux ...)` check the
 result with `file` and `readelf`. `prod` also copies both binaries to `build/static`. The
 image and the CI artifact ship `LICENSE` and `THIRD_PARTY_NOTICES.txt` (the licences of the
 code linked into the binaries) next to them.
@@ -158,30 +158,38 @@ Dev image ─┬─ Development build ─┬─ Required tests   (test.sh --reus
            │                     ├─ Valgrind (csv|ecb|reference|messages)  (--part <part>, only
            │                     │                   when related files change, not required)
            │                     └─ Cppcheck         (cppcheck.sh --reuse-build)
-           ├─ format-check                  (pull requests only)
+           ├─ Format check                  (pull requests only)
            ├─ Frontend                      (frontend.sh, only when frontend files change)
            ├─ Fuzz (Trade Republic parser)  (fuzz.sh, 240 s, own sanitizer build)
            ├─ Fuzz (IBKR parser)            (fuzz.sh --target ibkr, 240 s, own sanitizer build)
            └─ Coverage (current) ─┬─ coverage      (pull requests only)
               Coverage (baseline) ┘
-Production image ── Browser tests    (e2e.sh; also needs Dev image; only when related files change)
-                   (own Release build inside the Dockerfile)
+```
+
+The `Production` workflow (`.github/workflows/production.yml`; every pull request and push to
+`main`, by hand, and the release workflow) is separate from `CI`:
+
+```text
+Production image (Linux x86_64) ─┬─ Browser tests   (e2e.sh; builds its own dev image; only when
+Production image (Linux arm64)  ─┘                   related files change)
+Production image (Windows x86_64), (macOS arm64), (macOS x86_64): their own Release builds
 ```
 
 - `Dev image` runs `build.sh image` and uploads the image as a compressed artifact. A build tree
   must run in the exact image that compiled it, so the image is shared, not rebuilt per job.
 - `Development build` loads the image, runs `build.sh dev`, and uploads `build/dev` as a tar
   archive (it keeps the executable bits; the artifact upload alone does not).
-- Artifacts are kept for one day, except the static binaries (30 days). A new push to a pull
+- Artifacts are kept for one day, except the packages (30 days). A new push to a pull
   request cancels its older run.
 - The `Frontend` job runs `scripts/frontend.sh` in the dev image. A pull request runs it only when
   `frontend/`, the two frontend scripts, `scripts/lib.sh`, `docker/`, `resources/i18n/` or the
   workflow change; a push
   to `main` always runs it. The job always reports a result (it succeeds when the steps are
   skipped), so it is a required check like the others.
-- The `Browser tests` job needs `Dev image` and `Production image`. It builds the `e2e` image on
-  top of the loaded dev image, takes the static binaries that `Production image` saved as the
-  artifact `static-binaries` (one day), and runs `scripts/e2e.sh --reuse-build`. A pull request runs
+- The `Browser tests` job (workflow `Production`) needs the two Linux `Production image` jobs. It
+  builds the dev image (`build.sh image`; the `Dev image` artifact belongs to the `CI` run) and the
+  `e2e` image on top of it, takes the static binaries that `Production image (Linux x86_64)`
+  saved as the artifact `static-binaries` (one day), and runs `scripts/e2e.sh --reuse-build`. A pull request runs
   the steps only when `frontend/`, `src/`, `include/`, `resources/`, `docker/`, `CMakeLists.txt`,
   the scripts `e2e.sh`, `build.sh`, `lib.sh` and `frontend.sh`, `tests/test_data/manual/` or the
   workflow or its actions change; a push to `main` always runs them. Like `Frontend`, it reports success when the
@@ -190,14 +198,14 @@ Production image ── Browser tests    (e2e.sh; also needs Dev image; only whe
   clean GCC build, and `coverage` compares the two reports. lcov runs `gcov` on one core, so
   `coverage.sh` splits the coverage files into one list per core, captures the lists in parallel
   and merges them; the result is the same as one capture.
-- The `Production image` job is its own Release build and shares nothing; it is the shipped image.
-  Its `frontend` stage builds the frontend (`npm ci --ignore-scripts`, `npm run build`), and the
+- The `Production image (Linux ...)` jobs are their own Release build and share nothing; it is the
+  shipped image. Its `frontend` stage builds the frontend (`npm ci --ignore-scripts`, `npm run build`), and the
   builder stage embeds the four files (`TAXBROKER_FRONTEND_DIR`). It checks that both binaries
   are statically linked, makes the Linux packages with `scripts/package.sh` (stage `package`:
   tar.gz, .deb, AppImage and `SHA256SUMS`) and checks them with `scripts/smoke_package.sh` on the
   Ubuntu runner and in a clean Ubuntu container (so outside Alpine): the report CLI against the
-  golden XML, the server's page and assets, and a clean stop. On a push to `main` it uploads
-  `build/package/` as the artifact `taxbroker-linux-x86_64-<short commit>`, kept for 30 days.
+  golden XML, the server's page and assets, and a clean stop. Every run uploads `build/package/` as
+  the artifact `taxbroker-linux-<cpu>-<short commit>`, kept for 30 days.
 
 ---
 

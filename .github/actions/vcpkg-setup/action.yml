@@ -1,0 +1,86 @@
+name: Set up vcpkg
+description: >
+  Fetches vcpkg at the commit that vcpkg.json names (the builtin-baseline), bootstraps it, and
+  optionally keeps the packages it builds in the GitHub cache. Windows and macOS runners.
+
+inputs:
+  triplet:
+    description: The vcpkg triplet (part of the cache key).
+    required: true
+  cache:
+    description: >
+      "true" keeps the built packages in the GitHub cache (the Debug jobs); "false" builds them
+      every time (the release jobs: a package is never built from a cache).
+    required: false
+    default: "false"
+
+outputs:
+  sha:
+    description: The vcpkg commit.
+    value: ${{ steps.vcpkg.outputs.sha }}
+  root:
+    description: The folder of vcpkg.
+    value: ${{ steps.vcpkg.outputs.root }}
+  cache:
+    description: The folder of the vcpkg binary cache.
+    value: ${{ steps.vcpkg.outputs.cache }}
+
+runs:
+  using: composite
+  steps:
+    # The runner's own vcpkg moves with the image, so vcpkg is fetched at the commit that
+    # vcpkg.json names (the builtin-baseline). Only that one commit is fetched.
+    - name: Read the vcpkg commit
+      id: vcpkg
+      shell: bash
+      run: |
+        sha="$(jq -r '."builtin-baseline"' vcpkg.json)"
+
+        if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "vcpkg.json has no builtin-baseline commit SHA" >&2
+            exit 1
+        fi
+
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        # ImageOS and ImageVersion are runner variables, which the expressions cannot read.
+        echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+        echo "root=$RUNNER_TEMP/vcpkg" >> "$GITHUB_OUTPUT"
+        echo "cache=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_OUTPUT"
+
+    - name: Fetch vcpkg
+      shell: bash
+      env:
+        VCPKG_SHA: ${{ steps.vcpkg.outputs.sha }}
+        VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
+      run: |
+        mkdir -p "$VCPKG_ROOT_DIR"
+        cd "$VCPKG_ROOT_DIR"
+        git init --quiet
+        git remote add origin https://github.com/microsoft/vcpkg.git
+        git fetch --depth 1 origin "$VCPKG_SHA"
+        git checkout --quiet FETCH_HEAD
+
+        if [[ "$(git rev-parse HEAD)" != "$VCPKG_SHA" ]]; then
+            echo "vcpkg is not at the commit of vcpkg.json" >&2
+            exit 1
+        fi
+
+    - name: Bootstrap vcpkg (Windows)
+      if: runner.os == 'Windows'
+      shell: cmd
+      run: '"%RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics'
+
+    - name: Bootstrap vcpkg (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: '"$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics'
+
+    # The cache holds the packages vcpkg builds. The key has the image version, the triplet, the
+    # vcpkg commit, the manifest and the overlay triplets, with no fallback to an older key. A pull
+    # request writes only its own cache scope, so it cannot change the cache of main.
+    - name: Cache the vcpkg packages
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.vcpkg.outputs.cache }}
+        key: vcpkg-${{ steps.vcpkg.outputs.image }}-${{ inputs.triplet }}-${{ steps.vcpkg.outputs.sha }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg-triplets/*') }}

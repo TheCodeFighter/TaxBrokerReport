@@ -43,8 +43,9 @@ the input). When each such problem except an unanswered question is tied to a si
 investment (one or several), the command asks whether to leave all of them out instead.
 `scripts/report.sh --command-help` lists every case.
 
-Not yet available: Windows and macOS builds, and a published release (the Linux packages are
-built by CI, see "Install on Linux").
+Not yet available: a published release. CI builds the packages for Linux (x86-64 and arm64),
+Windows (x86-64) and macOS (Apple Silicon and Intel); see "Install on Linux", "Install on Windows"
+and "Install on macOS". The Windows and macOS packages are not signed yet.
 
 ## Why TaxBrokerReport
 
@@ -57,15 +58,21 @@ built by CI, see "Install on Linux").
 
 ## Install on Linux
 
-The Linux x86-64 packages are three files from the same build, plus `SHA256SUMS`. CI makes them
-for every change to `main` (the artifact `taxbroker-linux-x86_64-<commit>` of the CI run); the
-first published release comes with the beta. They need no installation of libraries (the
-programs are static). Check the files first: `sha256sum -c SHA256SUMS`.
+The Linux packages are three files from the same build for each CPU, plus `SHA256SUMS`. CI
+makes them for every change to `main` (the artifacts `taxbroker-linux-x86_64-<commit>` and
+`taxbroker-linux-aarch64-<commit>` of the CI run); the first published release comes with the
+beta. They need no installation of libraries (the programs are static). Check the files first:
+`sha256sum -c SHA256SUMS`.
+
+Which CPU you have: `uname -m` prints `x86_64` (Intel and AMD, the usual PC) or `aarch64`
+(ARM, for example a Raspberry Pi 4 or newer or an ARM server). Take the files with that word in
+the name; the `.deb` calls them `amd64` and `arm64`. The examples use `x86_64`.
 
 - **tar.gz:** `tar -xzf taxbroker-2.0.0-linux-x86_64.tar.gz`, then `./taxbroker_server` in the
   new folder.
-- **deb (Debian, Ubuntu):** `sudo apt install ./taxbroker_2.0.0_amd64.deb`. It adds TaxBrokerReport
-  to the application menu and the commands `taxbroker` and `taxbroker_server`.
+- **deb (Debian, Ubuntu):** `sudo apt install ./taxbroker_2.0.0_amd64.deb` (`_arm64.deb` on
+  ARM). It adds TaxBrokerReport to the application menu and the commands `taxbroker` and
+  `taxbroker_server`.
 - **AppImage:** `chmod +x TaxBrokerReport-2.0.0-x86_64.AppImage`, then a double click, or run it.
   With arguments it runs the command line (`./TaxBrokerReport-2.0.0-x86_64.AppImage report --help`).
   It needs FUSE 2 (the `libfuse2` package) on some systems; `APPIMAGE_EXTRACT_AND_RUN=1` runs it
@@ -82,16 +89,65 @@ is `taxbroker report --help`; `taxbroker --version` prints the version.
 
 To remove it: delete the unpacked folder (tar.gz), run `sudo apt remove taxbroker` (deb) or
 delete the file (AppImage). The program keeps its own folders, which you delete yourself if you no
-longer need them. On Linux: `~/.local/share/taxbroker/` (the saved taxpayer details, only if you
-chose to save them) and `~/.local/state/taxbroker/` (the log, which holds no amounts, names or
-paths). On macOS and Windows one folder holds both: `~/Library/Application Support/TaxBrokerReport/`
-on macOS and `%LOCALAPPDATA%\TaxBrokerReport\` on Windows (the saved details are per computer, and
-are not copied to other computers of a company network). The packages hold the disclaimer below in
-their README and licence files.
+longer need them: `~/.local/share/taxbroker/` (the saved taxpayer details, only if you chose to
+save them) and `~/.local/state/taxbroker/` (the log, which holds no amounts, names or paths). The
+packages hold the disclaimer below in their README and licence files.
 
-Windows needs version 10 1903 or newer, so that file names with letters such as `č`, `š` and `ž`
-work. A path over 260 characters works only when the Windows setting `LongPathsEnabled` is on. A
-cloud file (for example OneDrive "Files On-Demand") is downloaded when the program reads it.
+## Install on Windows
+
+The Windows package is one zip, `TaxBrokerReport-2.0.0-windows-x86_64.zip`, for 64-bit Windows 10
+(version 1903 or newer) and Windows 11, plus `SHA256SUMS`. CI makes it for every pull request and
+every change to `main` (the artifact `taxbroker-windows-x86_64-<commit>`); the first published
+release comes with the beta. It needs no installation and no other software.
+
+1. Check the file. In PowerShell: `certutil -hashfile TaxBrokerReport-2.0.0-windows-x86_64.zip SHA256`
+   prints a number that must equal the line of that file in `SHA256SUMS`.
+2. Unpack the zip (right click, "Extract All") into a folder of your choice. Do not start the
+   program from inside the zip.
+3. Double click `taxbroker_server.exe`. A black window shows a link, and your browser opens on it
+   (the link works once, for 2 minutes; if the browser does not open, copy the link into it).
+4. The program has no publisher signature yet, so Windows may show "Windows protected your PC"
+   (SmartScreen). Click "More info", then "Run anyway". It appears only for the first start.
+
+Stop it with the "Quit the program" button in the page or by closing the black window; it also
+stops by itself as described above. The command line is `.\taxbroker.exe report --help` in the
+folder (PowerShell). To remove it, delete the folder and, if you no longer need them,
+`%LOCALAPPDATA%\TaxBrokerReport\` (the log, which holds no amounts, names or paths, and the saved
+taxpayer details, only if you chose to save them; they are per computer and are not copied to
+other computers of a company network).
+
+File names with letters such as `č`, `š` and `ž` work from Windows 10 1903. A path over 260
+characters works only when the Windows setting `LongPathsEnabled` is on. A cloud file (for
+example OneDrive "Files On-Demand") is downloaded when the program reads it.
+
+## Install on macOS
+
+The macOS packages are two disk images, one for each CPU, plus `SHA256SUMS`, for macOS 11 or
+newer: `TaxBrokerReport-2.0.0-macos-arm64.dmg` for a Mac with Apple silicon (M1 or newer) and
+`TaxBrokerReport-2.0.0-macos-x86_64.dmg` for an Intel Mac (menu Apple, "About This Mac" shows the
+chip). The Apple silicon file does not run on an Intel Mac; the Intel file also runs on Apple
+silicon through Rosetta (slower), but take the Apple silicon one there. CI makes them for every
+change to `main` (the artifacts `taxbroker-macos-arm64-<commit>` and
+`taxbroker-macos-x86_64-<commit>`); the first published release comes with the beta.
+
+1. Check the file: `shasum -a 256 TaxBrokerReport-2.0.0-macos-arm64.dmg` prints a number that must
+   equal the line of that file in `SHA256SUMS`.
+2. Open the `.dmg` and drag TaxBrokerReport to Applications.
+3. Open TaxBrokerReport from Applications. Your browser opens on a one-time link (it works once,
+   for 2 minutes; if it does not open, run
+   `/Applications/TaxBrokerReport.app/Contents/MacOS/taxbroker_server` in the Terminal and copy
+   the link it prints into the browser). The program has no icon in the Dock.
+4. The app is not signed by a developer and not notarized by Apple yet, so macOS refuses the
+   first start. On macOS 15 and newer: click "Done", open System Settings, Privacy & Security,
+   scroll down to "Security", click "Open Anyway" and enter your password. On macOS 11 to 14:
+   right click the app, choose "Open" and then "Open" again. It appears only for the first start.
+
+Stop it with the "Quit the program" button in the page; it also stops by itself as described
+above. The command line is
+`/Applications/TaxBrokerReport.app/Contents/MacOS/taxbroker report --help`. To remove it, drag
+TaxBrokerReport to the Trash and, if you no longer need it, delete
+`~/Library/Application Support/TaxBrokerReport/` (the log, which holds no amounts, names or paths,
+and the saved taxpayer details, only if you chose to save them).
 
 ## Build and run
 

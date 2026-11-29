@@ -1,0 +1,572 @@
+name: Production
+
+# The Release builds and packages for every platform: Linux (x86-64 and arm64: the static
+# production image, a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS
+# (Apple Silicon and Intel: a .dmg each). Each job tests the Release build, checks the programs,
+# makes the package, starts it and uploads it with its SHA256SUMS as the artifact
+# `taxbroker-<platform>-<commit>` (30 days), so one run page lists the five packages. The browser
+# tests run the static server of the Linux x86-64 job.
+#
+# It runs on every pull request to main and every push to main (next to the `CI` workflow, which
+# has the Debug builds, the tests and the other checks), by hand (Actions, Production, Run
+# workflow) on any branch, and in the release workflow, which needs it and `CI` before it makes
+# the draft release.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Runs on main are never cancelled.
+concurrency:
+  group: production-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The Windows and macOS jobs (`native`): built in Release on their own systems; the Release
+  # build is tested (unit, boundary and integration tests), the hardening of the programs is
+  # checked, the package (a zip, two dmg files) is made, started and uploaded with its SHA256SUMS.
+  # The real frontend is embedded: the job `frontend` builds it with the Docker stage
+  # `frontend-dist` (the one the Linux build uses), so the runners need no Node. A pull request
+  # that changes only docs/ or Markdown files skips them (a frontend/ change runs them: the
+  # packages embed the frontend). They build without the vcpkg cache, so the packages come from
+  # the libraries of this run. The Linux jobs (`linux`) are at the end of the file.
+  changes:
+    name: Check for related changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          # Only these paths skip the jobs; any other path (an unknown one too) runs them. A
+          # change of frontend/ runs them, because the packages embed the frontend.
+          skipped='^(docs/.*|.*\.md)$'
+          changed="$(git diff --name-only "$BASE_SHA...HEAD")"
+
+          if [[ -n "$changed" ]] && ! grep -Evq "$skipped" <<< "$changed"; then
+              echo "Skipped: only docs or Markdown files changed."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  frontend:
+    name: Frontend files
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # `npm ci --ignore-scripts` runs inside the Docker stage; only the four built files leave it.
+      - name: Build the frontend
+        run: |
+          docker buildx build --file docker/Dockerfile --target frontend-dist \
+              --output "type=local,dest=$RUNNER_TEMP/frontend-dist" .
+
+          test "$(find "$RUNNER_TEMP/frontend-dist" -type f | wc -l)" -eq 4
+          test -f "$RUNNER_TEMP/frontend-dist/index.html"
+          test -f "$RUNNER_TEMP/frontend-dist/assets/app.js"
+          test -f "$RUNNER_TEMP/frontend-dist/assets/app.css"
+          test -f "$RUNNER_TEMP/frontend-dist/assets/logo.webp"
+
+      - name: Upload the frontend files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend-dist
+          path: ${{ runner.temp }}/frontend-dist
+          if-no-files-found: error
+          retention-days: 1
+
+  native:
+    # Keep these names stable: a ruleset names them as required checks.
+    name: Production image (${{ matrix.name }})
+    needs: frontend
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x86_64
+            runner: windows-2022
+            triplet: x64-windows-static
+            platform: windows-x86_64
+            program_dir: build/package/src/Release
+          - name: macOS arm64
+            runner: macos-26
+            triplet: arm64-osx
+            platform: macos-arm64
+            program_dir: build/package/src
+          # The last Intel image GitHub offers; it is retired with the macOS 15 image (2027). The
+          # label is this one field.
+          - name: macOS x86_64
+            runner: macos-15-intel
+            triplet: x64-osx
+            platform: macos-x86_64
+            program_dir: build/package/src
+    env:
+      VCPKG_DISABLE_METRICS: 1
+      TRIPLET: ${{ matrix.triplet }}
+      PROGRAM_DIR: ${{ matrix.program_dir }}
+      # A test that blocks must fail by itself, not hold the job until the job time limit.
+      CTEST_TIMEOUT: 120
+      # The out-of-memory tests skip when the allocation hook does not run: fail instead.
+      TBR_REQUIRE_ALLOCATION_HOOK: 1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the frontend files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: frontend-dist
+          path: frontend-dist
+
+      # The packages are built from the libraries of this run, never from a cache.
+      - name: Set up vcpkg
+        id: vcpkg
+        uses: ./.github/actions/vcpkg-setup
+        with:
+          triplet: ${{ matrix.triplet }}
+          cache: "false"
+
+      - name: Configure (Release)
+        shell: bash
+        env:
+          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
+          VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+          OVERLAY_TRIPLETS: ${{ github.workspace }}/cmake/vcpkg-triplets
+          FRONTEND_DIR: ${{ github.workspace }}/frontend-dist
+        run: |
+          mkdir -p "$VCPKG_CACHE_DIR"
+          export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
+          export VCPKG_BINARY_SOURCES="clear;files,$VCPKG_CACHE_DIR,readwrite"
+          export VCPKG_ROOT="$VCPKG_ROOT_DIR"
+
+          if [[ "$RUNNER_OS" == Windows ]]; then
+              platform_options=(-G "Visual Studio 17 2022" -A x64)
+          else
+              platform_options=(-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+          fi
+
+          # A GitHub download can fail with an HTTP error, so the configure runs up to three times.
+          for attempt in 1 2 3; do
+              if cmake -S . -B build/package "${platform_options[@]}" \
+                  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
+                  -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DVCPKG_OVERLAY_TRIPLETS="$OVERLAY_TRIPLETS" \
+                  -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
+                  -DTAXBROKER_FRONTEND_DIR="$FRONTEND_DIR" \
+                  -DCMAKE_BUILD_TYPE=Release; then
+                  exit 0
+              fi
+
+              echo "Configure attempt $attempt failed." >&2
+          done
+
+          exit 1
+
+      # A plain --parallel is an unlimited make -j on macOS: all compiles start at once and the
+      # runner runs out of memory.
+      - name: Build
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          cmake --build build/package --config Release --parallel 3 \
+              --target taxbroker_unit_tests taxbroker_integration_tests \
+              taxbroker_parse_mode_tests taxbroker taxbroker_server 2>&1 | tee build.log
+
+          # The link warnings of the macOS deployment target are gone with the overlay triplets.
+          if [[ "$RUNNER_OS" == macOS ]]; then
+              newer="$(grep -c "was built for newer macOS version" build.log || true)"
+              echo "Warnings 'built for newer macOS version': $newer"
+              test "$newer" -eq 0
+          fi
+
+      # The tests run on the Release build that is packaged: the optimized code, the hardened
+      # standard library and the real frontend.
+      - name: Run the unit tests
+        shell: bash
+        run: |
+          ctest --test-dir build/package -C Release -L '^unit$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      - name: Run the boundary tests
+        shell: bash
+        run: |
+          ctest --test-dir build/package -C Release -L '^boundary$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      # The integration tests include the parse mode tests and the real `taxbroker` on the synthetic
+      # fixture; the server suites are Linux only (see the `native` job).
+      - name: Run the integration tests
+        shell: bash
+        run: |
+          ctest --test-dir build/package -C Release -L '^integration$' --output-on-failure \
+              --no-tests=error --timeout "$CTEST_TIMEOUT"
+
+      - name: Check the hardening of the programs (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          dumpbin="$("$vswhere" -latest -find 'VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe' | head -n 1)"
+          failed=0
+
+          for program in taxbroker taxbroker_server; do
+              exe="$PROGRAM_DIR/$program.exe"
+              "$dumpbin" -nologo -headers -loadconfig "$exe" > "$program.headers.txt"
+              "$dumpbin" -nologo -dependents "$exe" > "$program.dependents.txt"
+              cat "$program.dependents.txt"
+
+              for pattern in "Dynamic base" "High Entropy Virtual Addresses" "NX compatible" \
+                  "CF Instrumented" "CET compatible" "Control Flow Guard"; do
+                  if ! grep -qi "$pattern" "$program.headers.txt"; then
+                      echo "::error::$program.exe: no '$pattern' in dumpbin"
+                      failed=1
+                  fi
+              done
+
+              # The C and C++ runtime are linked in (/MT): none of them is a dependency, and the
+              # test-only libxml2 is not linked into a program that ships.
+              for pattern in "VCRUNTIME140" "MSVCP140" "ucrtbase" "api-ms-win-crt" "libxml2"; do
+                  if grep -qi "$pattern" "$program.dependents.txt"; then
+                      echo "::error::$program.exe depends on $pattern"
+                      failed=1
+                  fi
+              done
+          done
+
+          exit "$failed"
+
+      - name: Check the programs (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          failed=0
+          expected_cpu="$(uname -m)"
+
+          for program in taxbroker taxbroker_server; do
+              binary="$PROGRAM_DIR/$program"
+              otool -l "$binary" | grep -A3 LC_BUILD_VERSION
+
+              if ! otool -l "$binary" | grep -Eq "minos 11\.0"; then
+                  echo "::error::$program: the deployment target is not 11.0"
+                  failed=1
+              fi
+
+              if [[ "$(lipo -archs "$binary")" != "$expected_cpu" ]]; then
+                  echo "::error::$program: CPUs are '$(lipo -archs "$binary")', expected $expected_cpu"
+                  failed=1
+              fi
+
+              # Only the system's own libraries: none from a build folder, vcpkg or /usr/local.
+              otool -L "$binary"
+              others="$(otool -L "$binary" | tail -n +2 | awk '{print $1}' |
+                  grep -Ev '^(/usr/lib/|/System/Library/Frameworks/)' || true)"
+
+              if [[ -n "$others" ]]; then
+                  echo "::error::$program depends on a library outside the system: $others"
+                  failed=1
+              fi
+          done
+
+          exit "$failed"
+
+      # No folder of this runner (checkout, build, vcpkg) is written in a program: `__FILE__`, the
+      # debug information and the Boost error locations name the places of the build machine.
+      - name: Check that no build machine folder is in the programs
+        shell: bash
+        run: |
+          failed=0
+
+          for program in taxbroker taxbroker_server; do
+              binary="$PROGRAM_DIR/$program"
+
+              if [[ "$RUNNER_OS" == Windows ]]; then
+                  binary="$binary.exe"
+              fi
+
+              # -i: a Windows path in a program may have a lowercase drive letter.
+              count="$(grep -a -c -i -e 'D:\\a\\' -e 'D:/a/' -e '/Users/runner/' "$binary" || true)"
+              echo "$binary: $count line(s) with a runner folder"
+
+              if [[ "$count" != "0" ]]; then
+                  grep -a -o -i -e '[A-Za-z]:[\\/]a[\\/][^[:space:]"]*' -e '/Users/runner/[^[:space:]"]*' \
+                      "$binary" | sort -u | head -n 10
+                  failed=1
+              fi
+          done
+
+          exit "$failed"
+
+      - name: Make the package
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+              packaging/windows/make_package.sh "$PROGRAM_DIR" build/package-files
+          else
+              packaging/macos/make_package.sh "$PROGRAM_DIR" build/package-files
+          fi
+
+          ls -l build/package-files
+
+      - name: Check the package
+        shell: bash
+        run: |
+          # The zip or the dmg, not the SHA256SUMS file.
+          package="$(find build/package-files -maxdepth 1 -type f \( -name '*.zip' -o -name '*.dmg' \))"
+          test -n "$package"
+          scripts/smoke_native_package.sh "$package"
+
+      - name: Write SHA256SUMS
+        shell: bash
+        run: |
+          cd build/package-files
+
+          if [[ "$RUNNER_OS" == Windows ]]; then
+              sha256sum -- *.zip > SHA256SUMS
+              sha256sum -c SHA256SUMS
+          else
+              shasum -a 256 -- *.dmg > SHA256SUMS
+              shasum -a 256 -c SHA256SUMS
+          fi
+
+          cat SHA256SUMS
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        id: sums
+
+      # The upload does not compress: the files are compressed already.
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: taxbroker-${{ matrix.platform }}-${{ steps.sums.outputs.short_sha }}
+          path: build/package-files/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  linux:
+    # Keep these names stable: a ruleset names them as required checks.
+    name: Production image (Linux ${{ matrix.cpu_name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            cpu_name: x86_64
+            cpu: x86_64
+          # A native arm64 runner (no emulation): the build, the packages and the smoke test all
+          # run on aarch64.
+          - runner: ubuntu-24.04-arm
+            cpu_name: arm64
+            cpu: aarch64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build production image
+        run: scripts/build.sh prod
+
+      # Static and position independent (ASLR moves the program), the relocation table read-only
+      # after the start, no executable stack. Every failed check is named; the step fails after
+      # all binaries are checked.
+      - name: Check the hardening of the static binaries
+        run: |
+          set -euo pipefail
+
+          failed=0
+
+          check() {
+            local binary="$1" description="$2"
+            shift 2
+
+            if ! "$@"; then
+              echo "::error::${binary}: ${description}"
+              failed=1
+            fi
+          }
+
+          for binary in build/static/taxbroker build/static/taxbroker_server; do
+            check "$binary" "is not 'static-pie linked'" \
+              bash -c 'file "$1" | grep -q "static-pie linked"' _ "$binary"
+            check "$binary" "ELF type is not DYN" \
+              bash -c 'readelf -h "$1" | grep -Eq "Type:[[:space:]]+DYN"' _ "$binary"
+            check "$binary" "has an INTERP segment (not fully static)" \
+              bash -c '! readelf -lW "$1" | grep -q " INTERP "' _ "$binary"
+            check "$binary" "has no GNU_RELRO segment" \
+              bash -c 'readelf -lW "$1" | grep -q " GNU_RELRO "' _ "$binary"
+            check "$binary" "GNU_STACK is not RW (executable stack)" \
+              bash -c 'readelf -lW "$1" | grep " GNU_STACK " | grep -Eq "[[:space:]]RW[[:space:]]"' _ "$binary"
+            check "$binary" "has no BIND_NOW" \
+              bash -c 'readelf -d "$1" | grep -q "BIND_NOW"' _ "$binary"
+          done
+
+          exit "$failed"
+
+      # The unit and integration tests on the Release build of the production image (the optimized
+      # code with the hardening options and the static programs), which the Debug build in the other
+      # jobs does not test.
+      - name: Run the unit and integration tests on the Release build
+        run: scripts/build.sh release-tests
+
+      # The tar.gz, the .deb and the AppImage, made from the production image's binaries. The same
+      # script makes them on the maintainer's computer.
+      - name: Make the Linux packages
+        run: scripts/package.sh
+
+      # The runner is Ubuntu (glibc, no musl), and the .deb and the AppImage also run in a clean
+      # Ubuntu container without network. The server is started, asked for its page and stopped.
+      - name: Check the Linux packages
+        run: scripts/smoke_package.sh build/package
+
+      # The browser tests job runs these same binaries (x86-64 only). The tar archive keeps the
+      # executable bits.
+      - name: Save the static binaries for the browser tests
+        if: matrix.cpu == 'x86_64'
+        run: tar -C build/static -cf "$RUNNER_TEMP/static-binaries.tar" taxbroker taxbroker_server
+
+      - name: Upload the static binaries for the browser tests
+        if: matrix.cpu == 'x86_64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: static-binaries
+          path: ${{ runner.temp }}/static-binaries.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      # Every run uploads the packages, like the Windows and macOS jobs: one run page
+      # lists the packages of all five builds. The upload does not compress: the files are
+      # compressed already.
+      - name: Name the package upload
+        id: package
+        run: echo "short_sha=${GITHUB_SHA::7}" >>"$GITHUB_OUTPUT"
+
+      - name: Upload the Linux packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: taxbroker-linux-${{ matrix.cpu }}-${{ steps.package.outputs.short_sha }}
+          path: build/package/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  # The browser tests (frontend/e2e): Chromium drives the page against the static
+  # taxbroker_server of the Linux x86-64 job. They run in the e2e image (the dev image plus
+  # Chromium), which this job builds itself: the dev image is not shared with the `CI` workflow. A
+  # pull request runs the steps only when a file that the page, the server or the tests depend on changes; a push to
+  # main always runs them. The job itself always runs and reports success when the steps are
+  # skipped, so the main-branch protection rule can require it.
+  browser-tests:
+    # Keep this name stable: the main-branch protection rule should require this check.
+    name: Browser tests
+    needs: linux
+    # The static binaries come from the Linux x86-64 job; a failed arm64 job does not hide the
+    # browser tests (a failed x86-64 job does: the download finds no binaries).
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          watched='^(frontend/.*|src/.*|include/.*|resources/.*|docker/.*|CMakeLists\.txt'
+          watched+='|scripts/(e2e|build|lib|frontend)\.sh|tests/test_data/manual/.*'
+          watched+='|\.github/(workflows/production\.yml|actions/.*))$'
+
+          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "Skipped: no change that the browser tests depend on."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the development image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh image
+
+      - name: Build the browser test image
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/build.sh e2e-image
+
+      - name: Download the static binaries
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: static-binaries
+          path: ${{ runner.temp }}/static-binaries
+
+      - name: Unpack the static binaries
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir -p build/static
+          tar -C build/static -xf "$RUNNER_TEMP/static-binaries/static-binaries.tar"
+
+      - name: Install the frontend packages
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/frontend.sh install
+
+      - name: Run the browser tests
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/e2e.sh --reuse-build
+
+      - name: Upload the screenshots of failed tests
+        if: failure() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-test-screenshots
+          path: runtime/e2e/
+          if-no-files-found: ignore
+          retention-days: 7

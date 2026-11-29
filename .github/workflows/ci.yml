@@ -84,16 +84,17 @@ jobs:
       - name: Check the public API boundary
         run: scripts/test.sh --reuse-build --suite boundary
 
-  # The native jobs build the backend without Docker on Windows (MSVC) and macOS (AppleClang) and
-  # run the unit and boundary tests, so a Windows or macOS portability error shows here and not
-  # first in a release build. Development stays in Docker; native builds exist only in CI. The
-  # dependencies come from vcpkg (vcpkg.json), cloned at the pinned commit (the builtin-baseline).
+  # The native jobs build the backend without Docker on Windows (MSVC) and macOS (AppleClang, on
+  # Apple Silicon and on Intel) and run the unit, boundary and integration tests, so a Windows or
+  # macOS portability error shows here and not first in a release build. Development stays in
+  # Docker; native builds exist only in CI. The dependencies come from vcpkg (vcpkg.json), cloned
+  # at the pinned commit (the builtin-baseline).
   # A pull request that changes only frontend, docs or Markdown files skips the steps; a push to
   # main and the release workflow always run them. The runner labels are fixed on purpose (a
   # `latest` label moves to a new image without notice) and are raised by hand.
   native:
-    # Keep these names stable: the main-branch protection rule should require these checks.
-    name: Native build (${{ matrix.name }})
+    # Keep these names stable: a ruleset names them as required checks.
+    name: Development build (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -102,12 +103,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows
+          - name: Windows x86_64
             runner: windows-2022
             triplet: x64-windows-static
-          - name: macOS
+          - name: macOS arm64
             runner: macos-26
             triplet: arm64-osx
+          # The last Intel image GitHub offers; it is retired with the macOS 15 image (2027). The
+          # label is this one field.
+          - name: macOS x86_64
+            runner: macos-15-intel
+            triplet: x64-osx
     env:
       VCPKG_DISABLE_METRICS: 1
       TRIPLET: ${{ matrix.triplet }}
@@ -150,64 +156,15 @@ jobs:
         shell: bash
         run: git config --show-origin core.autocrlf || echo "core.autocrlf is not set"
 
-      # The runner's own vcpkg moves with the image, so vcpkg is fetched at the commit that
-      # vcpkg.json names (the builtin-baseline). Only that one commit is fetched.
-      - name: Read the vcpkg commit
+      # vcpkg at the commit of vcpkg.json, with the cache of the packages it builds (the same steps
+      # as the `package` job below, which builds without the cache).
+      - name: Set up vcpkg
         id: vcpkg
         if: steps.changes.outputs.run == 'true'
-        shell: bash
-        run: |
-          sha="$(jq -r '."builtin-baseline"' vcpkg.json)"
-
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "vcpkg.json has no builtin-baseline commit SHA" >&2
-              exit 1
-          fi
-
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # ImageOS and ImageVersion are runner variables, which the expressions cannot read.
-          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-          echo "root=$RUNNER_TEMP/vcpkg" >> "$GITHUB_OUTPUT"
-          echo "cache=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch vcpkg
-        if: steps.changes.outputs.run == 'true'
-        shell: bash
-        env:
-          VCPKG_SHA: ${{ steps.vcpkg.outputs.sha }}
-          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
-        run: |
-          mkdir -p "$VCPKG_ROOT_DIR"
-          cd "$VCPKG_ROOT_DIR"
-          git init --quiet
-          git remote add origin https://github.com/microsoft/vcpkg.git
-          git fetch --depth 1 origin "$VCPKG_SHA"
-          git checkout --quiet FETCH_HEAD
-
-          if [[ "$(git rev-parse HEAD)" != "$VCPKG_SHA" ]]; then
-              echo "vcpkg is not at the commit of vcpkg.json" >&2
-              exit 1
-          fi
-
-      - name: Bootstrap vcpkg (Windows)
-        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
-        shell: cmd
-        run: '"%RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics'
-
-      - name: Bootstrap vcpkg (macOS)
-        if: steps.changes.outputs.run == 'true' && runner.os == 'macOS'
-        shell: bash
-        run: '"$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics'
-
-      # The cache holds the packages vcpkg builds. The key has the image version, the triplet,
-      # the vcpkg commit and the manifest, with no fallback to an older key. A pull request
-      # writes only its own cache scope, so it cannot change the cache of main.
-      - name: Cache the vcpkg packages
-        if: steps.changes.outputs.run == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/vcpkg-setup
         with:
-          path: ${{ steps.vcpkg.outputs.cache }}
-          key: vcpkg-${{ steps.vcpkg.outputs.image }}-${{ matrix.triplet }}-${{ steps.vcpkg.outputs.sha }}-${{ hashFiles('vcpkg.json') }}
+          triplet: ${{ matrix.triplet }}
+          cache: "true"
 
       - name: Configure
         if: steps.changes.outputs.run == 'true'
@@ -215,6 +172,8 @@ jobs:
         env:
           VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
           VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+          # Our own triplets: the macOS ones set the deployment target for the vcpkg libraries.
+          OVERLAY_TRIPLETS: ${{ github.workspace }}/cmake/vcpkg-triplets
         run: |
           mkdir -p "$VCPKG_CACHE_DIR"
           export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
@@ -234,6 +193,7 @@ jobs:
               if cmake -S . -B build/native "${platform_options[@]}" \
                   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
                   -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DVCPKG_OVERLAY_TRIPLETS="$OVERLAY_TRIPLETS" \
                   -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
                   -DCMAKE_BUILD_TYPE=Debug; then
                   exit 0
@@ -252,8 +212,8 @@ jobs:
         timeout-minutes: 30
         run: |
           cmake --build build/native --config Debug --parallel 3 \
-              --target taxbroker_unit_tests taxbroker_parse_mode_tests taxbroker \
-              taxbroker_server
+              --target taxbroker_unit_tests taxbroker_integration_tests \
+              taxbroker_parse_mode_tests taxbroker taxbroker_server
 
       - name: Run the unit tests
         if: steps.changes.outputs.run == 'true'
@@ -269,13 +229,15 @@ jobs:
           ctest --test-dir build/native -C Debug -L '^boundary$' --output-on-failure \
               --no-tests=error --timeout "$CTEST_TIMEOUT"
 
-      # The parse mode tests run the whole application on the manual test files, once per parse
-      # mode, and compare everything byte by byte (.gitattributes keeps LF line ends on Windows).
-      - name: Run the parse mode tests
+      # The integration tests include the parse mode tests (the whole application on the manual test
+      # files, once per parse mode, compared byte by byte; .gitattributes keeps LF line ends on
+      # Windows) and the real `taxbroker` on the synthetic fixture. The server suites are not built
+      # here: they are Linux only (tests/CMakeLists.txt).
+      - name: Run the integration tests
         if: steps.changes.outputs.run == 'true'
         shell: bash
         run: |
-          ctest --test-dir build/native -C Debug -R '^ParseModeEquivalenceTest\.' --output-on-failure \
+          ctest --test-dir build/native -C Debug -L '^integration$' --output-on-failure \
               --no-tests=error --timeout "$CTEST_TIMEOUT"
 
       # The unit tests are another program: start the two programs that users run.
@@ -339,95 +301,6 @@ jobs:
         run: |
           otool -l "$SERVER_BINARY" | grep -A3 LC_BUILD_VERSION
           otool -l "$SERVER_BINARY" | grep -E "minos 11\.0"
-
-  production-image:
-    # Keep this name stable: the main-branch protection rule should require this check.
-    name: Production image
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Build production image
-        run: scripts/build.sh prod
-
-      # Static and position independent (ASLR moves the program), the relocation table read-only
-      # after the start, no executable stack. Every failed check is named; the step fails after
-      # all binaries are checked.
-      - name: Check the hardening of the static binaries
-        run: |
-          set -euo pipefail
-
-          failed=0
-
-          check() {
-            local binary="$1" description="$2"
-            shift 2
-
-            if ! "$@"; then
-              echo "::error::${binary}: ${description}"
-              failed=1
-            fi
-          }
-
-          for binary in build/static/taxbroker build/static/taxbroker_server; do
-            check "$binary" "is not 'static-pie linked'" \
-              bash -c 'file "$1" | grep -q "static-pie linked"' _ "$binary"
-            check "$binary" "ELF type is not DYN" \
-              bash -c 'readelf -h "$1" | grep -Eq "Type:[[:space:]]+DYN"' _ "$binary"
-            check "$binary" "has an INTERP segment (not fully static)" \
-              bash -c '! readelf -lW "$1" | grep -q " INTERP "' _ "$binary"
-            check "$binary" "has no GNU_RELRO segment" \
-              bash -c 'readelf -lW "$1" | grep -q " GNU_RELRO "' _ "$binary"
-            check "$binary" "GNU_STACK is not RW (executable stack)" \
-              bash -c 'readelf -lW "$1" | grep " GNU_STACK " | grep -Eq "[[:space:]]RW[[:space:]]"' _ "$binary"
-            check "$binary" "has no BIND_NOW" \
-              bash -c 'readelf -d "$1" | grep -q "BIND_NOW"' _ "$binary"
-          done
-
-          exit "$failed"
-
-      # The tar.gz, the .deb and the AppImage, made from the production image's binaries. The same
-      # script makes them on the maintainer's computer.
-      - name: Make the Linux packages
-        run: scripts/package.sh
-
-      # The runner is Ubuntu (glibc, no musl), and the .deb and the AppImage also run in a clean
-      # Ubuntu container without network. The server is started, asked for its page and stopped.
-      - name: Check the Linux packages
-        run: scripts/smoke_package.sh build/package
-
-      # The browser tests job runs these same binaries. The tar archive keeps the executable bits.
-      - name: Save the static binaries for the browser tests
-        run: tar -C build/static -cf "$RUNNER_TEMP/static-binaries.tar" taxbroker taxbroker_server
-
-      - name: Upload the static binaries for the browser tests
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: static-binaries
-          path: ${{ runner.temp }}/static-binaries.tar
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
-
-      # Only a push to main uploads the packages; pull requests only build and check them. The
-      # upload does not compress: the files are compressed already.
-      - name: Name the package upload
-        if: github.event_name == 'push'
-        id: package
-        run: echo "short_sha=${GITHUB_SHA::7}" >>"$GITHUB_OUTPUT"
-
-      - name: Upload the Linux packages
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: taxbroker-linux-x86_64-${{ steps.package.outputs.short_sha }}
-          path: build/package/
-          if-no-files-found: error
-          retention-days: 30
-          compression-level: 0
 
   tests:
     # Keep this name stable: the main-branch protection rule should require this check.
@@ -693,7 +566,8 @@ jobs:
           retention-days: 14
 
   format-check:
-    # Keep this job id stable: it is the check name that the main-branch protection rule requires.
+    # Keep this name stable: a ruleset names it as a required check.
+    name: Format check
     if: github.event_name == 'pull_request'
     needs: dev-image
     runs-on: ubuntu-latest
@@ -755,84 +629,6 @@ jobs:
       - name: Build and check the frontend
         if: steps.changes.outputs.run == 'true'
         run: scripts/frontend.sh
-
-  # The browser tests (frontend/e2e): Chromium drives the page against the static
-  # taxbroker_server of the Production image job. They run in the e2e image (the dev image plus
-  # Chromium, built here, so the dev image that every job loads stays small). A pull request runs
-  # the steps only when a file that the page, the server or the tests depend on changes; a push to
-  # main always runs them. The job itself always runs and reports success when the steps are
-  # skipped, so the main-branch protection rule can require it.
-  browser-tests:
-    # Keep this name stable: the main-branch protection rule should require this check.
-    name: Browser tests
-    needs: [dev-image, production-image]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Check for related changes
-        id: changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-              exit 0
-          fi
-
-          watched='^(frontend/.*|src/.*|include/.*|resources/.*|docker/.*|CMakeLists\.txt'
-          watched+='|scripts/(e2e|build|lib|frontend)\.sh|tests/test_data/manual/.*'
-          watched+='|\.github/(workflows/ci\.yml|actions/.*))$'
-
-          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-              echo "Skipped: no change that the browser tests depend on."
-              echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Load development image
-        if: steps.changes.outputs.run == 'true'
-        uses: ./.github/actions/load-dev-image
-
-      - name: Build the browser test image
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/build.sh e2e-image
-
-      - name: Download the static binaries
-        if: steps.changes.outputs.run == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: static-binaries
-          path: ${{ runner.temp }}/static-binaries
-
-      - name: Unpack the static binaries
-        if: steps.changes.outputs.run == 'true'
-        run: |
-          mkdir -p build/static
-          tar -C build/static -xf "$RUNNER_TEMP/static-binaries/static-binaries.tar"
-
-      - name: Install the frontend packages
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/frontend.sh install
-
-      - name: Run the browser tests
-        if: steps.changes.outputs.run == 'true'
-        run: scripts/e2e.sh --reuse-build
-
-      - name: Upload the screenshots of failed tests
-        if: failure() && steps.changes.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: browser-test-screenshots
-          path: runtime/e2e/
-          if-no-files-found: ignore
-          retention-days: 7
 
   # The pull-request commit and its base commit are measured in parallel, each from a clean
   # coverage build. The coverage job then compares them.

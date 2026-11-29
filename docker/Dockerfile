@@ -61,6 +61,12 @@ RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run build
 
+# Stage 2b: only the four built frontend files, for `docker buildx build --target frontend-dist
+# --output type=local,dest=<folder>`: the Windows and macOS package jobs (no Docker build of the
+# program there) get the same files that the Linux build embeds, without Node on the runner.
+FROM scratch AS frontend-dist
+COPY --from=frontend /workspace/build/frontend/dist /
+
 # Stage 3: Builder. Only what the static release build needs.
 FROM alpine:3.24 AS builder
 
@@ -93,6 +99,45 @@ RUN --mount=type=cache,target=/deps \
     cmake --build build --target taxbroker taxbroker_server -j$(nproc) && \
     strip build/src/taxbroker build/src/taxbroker_server
 
+# Stage 3b: Release tests. The unit and integration tests on a Release build with the options of
+# the builder (Release, hardening flags, the real frontend embedded, the two programs linked
+# `-static-pie`), so the optimized code is tested, not only the Debug build. Nothing from this
+# stage is shipped: the image only has to build, and the step fails when a test fails. libxml2-dev
+# is for the XSD validation tests, as in the dev image. `scripts/build.sh release-tests` builds it.
+FROM alpine:3.24 AS release-tests
+
+RUN apk add --no-cache \
+    boost-dev \
+    ca-certificates \
+    clang \
+    cmake \
+    g++ \
+    git \
+    libxml2-dev \
+    linux-headers \
+    ninja
+
+WORKDIR /workspace
+COPY . /workspace
+COPY --from=frontend /workspace/build/frontend/dist /workspace/frontend-dist
+
+# The same /deps cache as the builder (the dependency sources are the same). A test that blocks
+# must fail by itself: the ctest timeout is 120 s per test.
+RUN --mount=type=cache,target=/deps \
+    for wait_seconds in 30 90 0; do \
+        CC=clang CXX=clang++ cmake -B build -G Ninja -S . -DCMAKE_BUILD_TYPE=Release \
+            -DTAXBROKER_STATIC=ON -DTAXBROKER_BUILD_TESTS=ON \
+            -DTAXBROKER_FRONTEND_DIR=/workspace/frontend-dist -DFETCHCONTENT_BASE_DIR=/deps && \
+            break; \
+        [ "$wait_seconds" -gt 0 ] || exit 1; \
+        echo "Configure failed, maybe a dependency download. Retrying in $wait_seconds s..."; \
+        sleep "$wait_seconds"; \
+    done && \
+    cmake --build build --target taxbroker_unit_tests taxbroker_integration_tests \
+        taxbroker_parse_mode_tests taxbroker taxbroker_server -j$(nproc) && \
+    ctest --test-dir build -L '^(unit|integration)$' --output-on-failure --no-tests=error \
+        --timeout 120
+
 # Stage 4: Production
 FROM alpine:3.24 AS prod
 # The executables are static, so no runtime libraries are needed.
@@ -114,7 +159,8 @@ USER app
 EXPOSE 8080
 CMD ["./taxbroker_server"]
 
-# Stage 5: Linux packages. The two static binaries of the builder, the packaging files and the
+# Stage 5: Linux packages (x86-64 or arm64, whichever CPU builds the image). The two static
+# binaries of the builder, the packaging files and the
 # tools that make the tar.gz, the .deb and the AppImage (`packaging/linux/make_packages.sh`, run
 # by `scripts/package.sh`). `dpkg` gives dpkg-deb, `squashfs-tools` the image of the AppImage,
 # `desktop-file-utils` the check of the menu entry and `imagemagick` (with its JPEG reader) the PNG icon.
@@ -133,27 +179,35 @@ RUN apk add --no-cache \
     squashfs-tools \
     tar
 
-# The AppImage runtime (type 2, release 20251108) is the first part of every AppImage. It is
-# checked by SHA-256 (the value is from the release asset when this was written; the release is
-# a numbered tag, so the file does not change). The notices of its libraries are in
-# packaging/linux/APPIMAGE_RUNTIME_NOTICES.txt. The download is tried up to three times.
-RUN for wait_seconds in 30 90 0; do \
-        wget -q -O /tmp/runtime-x86_64 \
-            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 && \
+# The AppImage runtime (type 2, release 20251108) is the first part of every AppImage. The file
+# is the one of the CPU of this image (x86_64 or aarch64: the image is built on the CPU of its
+# packages) and is checked by SHA-256 (the values are from the release assets when this was
+# written; the release is a numbered tag, so the files do not change). The notices of its
+# libraries are in packaging/linux/APPIMAGE_RUNTIME_NOTICES.txt. The download is tried up to three
+# times.
+RUN case "$(uname -m)" in \
+        x86_64) runtime_cpu=x86_64; \
+            runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;; \
+        aarch64) runtime_cpu=aarch64; \
+            runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;; \
+        *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;; \
+    esac && \
+    for wait_seconds in 30 90 0; do \
+        wget -q -O /tmp/runtime \
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$runtime_cpu" && \
             break; \
         [ "$wait_seconds" -gt 0 ] || exit 1; \
         echo "Runtime download failed. Retrying in $wait_seconds s..."; \
         sleep "$wait_seconds"; \
     done && \
-    echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  /tmp/runtime-x86_64" | \
-        sha256sum -c -
+    echo "$runtime_sha  /tmp/runtime" | sha256sum -c -
 
 WORKDIR /package
 COPY --from=builder /workspace/build/src/taxbroker /workspace/build/src/taxbroker_server /package/
 COPY --from=builder /workspace/LICENSE /workspace/THIRD_PARTY_NOTICES.txt /package/
 COPY --from=builder /workspace/docs/assets/icon.jpg /package/icon.jpg
 COPY --from=builder /workspace/packaging/linux /package/packaging
-RUN mv /tmp/runtime-x86_64 /package/runtime-x86_64
+RUN mv /tmp/runtime /package/runtime
 
 # The packages go to /out (a mounted folder); the time of every file is SOURCE_DATE_EPOCH.
 CMD ["/package/packaging/make_packages.sh"]

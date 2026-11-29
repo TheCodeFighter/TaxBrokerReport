@@ -334,6 +334,8 @@ add_executable(taxbroker_server
     server/main.cpp
 )
 tbr_add_windows_manifest(taxbroker_server)
+tbr_add_windows_resources(taxbroker_server taxbroker_server
+    "TaxBrokerReport local server")
 
 target_link_libraries(taxbroker_server PRIVATE
     taxbroker_server_lib
@@ -368,6 +370,8 @@ add_executable(taxbroker
     cli/main.cpp
 )
 tbr_add_windows_manifest(taxbroker)
+tbr_add_windows_resources(taxbroker taxbroker
+    "TaxBrokerReport command line")
 
 target_link_libraries(taxbroker PRIVATE
     taxbroker_cli

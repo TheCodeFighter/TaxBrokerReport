@@ -21,7 +21,7 @@ Izklop
 Ukazna vrstica
   ./taxbroker report --help
   ./taxbroker --version
-  ./TaxBrokerReport-@VERSION@-x86_64.AppImage report --help   (AppImage)
+  ./TaxBrokerReport-@VERSION@-@ARCH@.AppImage report --help   (AppImage)
 
 Podatki in dnevnik (program jih ustvari sam)
   ~/.local/share/taxbroker/           shranjeni podatki davčnega zavezanca (samo če to izberete)
@@ -60,7 +60,7 @@ Stop
 Command line
   ./taxbroker report --help
   ./taxbroker --version
-  ./TaxBrokerReport-@VERSION@-x86_64.AppImage report --help   (AppImage)
+  ./TaxBrokerReport-@VERSION@-@ARCH@.AppImage report --help   (AppImage)
 
 Data and log (the program makes these itself)
   ~/.local/share/taxbroker/           the saved taxpayer details (only if you choose that)

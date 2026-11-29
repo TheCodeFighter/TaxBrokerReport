@@ -1,9 +1,10 @@
 name: Parse pool (native measurement)
 
-# Measures the parse pool against sequential parsing on the native Windows and macOS runners: the
-# same report with TBR_PARSE_WORKERS=1 and =4, three rounds, and the written forms compared byte
-# by byte (scripts/parse_pool_measure.sh). The numbers decide the default worker limit of each
-# platform (docs/development.md, "Sequential parse against the parse pool"). Synthetic data only.
+# Measures the parse pool against sequential parsing on the native Windows and macOS runners (macOS
+# on Apple Silicon and on Intel): the same report with TBR_PARSE_WORKERS=1 and =4, three rounds, and
+# the written forms compared byte by byte (scripts/parse_pool_measure.sh). The numbers decide the
+# default worker limit of each platform (docs/development.md, "Sequential parse against the parse
+# pool"). Synthetic data only.
 # It runs by hand, or on a pull request that changes the measuring files.
 on:
   workflow_dispatch:
@@ -22,6 +23,8 @@ on:
       - main
     paths:
       - .github/workflows/parse-pool.yml
+      - .github/actions/vcpkg-setup/action.yml
+      - cmake/vcpkg-triplets/**
       - scripts/parse_pool_measure.sh
       - scripts/profile_input.sh
 
@@ -43,12 +46,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows
+          - name: Windows x86_64
             runner: windows-2022
             triplet: x64-windows-static
-          - name: macOS
+          - name: macOS arm64
             runner: macos-26
             triplet: arm64-osx
+          # The last Intel image GitHub offers (retired in 2027).
+          - name: macOS x86_64
+            runner: macos-15-intel
+            triplet: x64-osx
     env:
       VCPKG_DISABLE_METRICS: 1
       TRIPLET: ${{ matrix.triplet }}
@@ -62,58 +69,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # The vcpkg, cache and configure steps below are the ones of the `native` job in ci.yml; keep
-      # them equal. The cache key is the same, so this job reads the packages that job built.
-      - name: Read the vcpkg commit
+      # The vcpkg and configure steps are the ones of the `native` job in ci.yml; keep them equal. The
+      # cache key is the same, so this job reads the packages that job built.
+      - name: Set up vcpkg
         id: vcpkg
-        shell: bash
-        run: |
-          sha="$(jq -r '."builtin-baseline"' vcpkg.json)"
-
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "vcpkg.json has no builtin-baseline commit SHA" >&2
-              exit 1
-          fi
-
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # ImageOS and ImageVersion are runner variables, which the expressions cannot read.
-          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-          echo "root=$RUNNER_TEMP/vcpkg" >> "$GITHUB_OUTPUT"
-          echo "cache=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch vcpkg
-        shell: bash
-        env:
-          VCPKG_SHA: ${{ steps.vcpkg.outputs.sha }}
-          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
-        run: |
-          mkdir -p "$VCPKG_ROOT_DIR"
-          cd "$VCPKG_ROOT_DIR"
-          git init --quiet
-          git remote add origin https://github.com/microsoft/vcpkg.git
-          git fetch --depth 1 origin "$VCPKG_SHA"
-          git checkout --quiet FETCH_HEAD
-
-          if [[ "$(git rev-parse HEAD)" != "$VCPKG_SHA" ]]; then
-              echo "vcpkg is not at the commit of vcpkg.json" >&2
-              exit 1
-          fi
-
-      - name: Bootstrap vcpkg (Windows)
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: '"%RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics'
-
-      - name: Bootstrap vcpkg (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: '"$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics'
-
-      - name: Cache the vcpkg packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/vcpkg-setup
         with:
-          path: ${{ steps.vcpkg.outputs.cache }}
-          key: vcpkg-${{ steps.vcpkg.outputs.image }}-${{ matrix.triplet }}-${{ steps.vcpkg.outputs.sha }}-${{ hashFiles('vcpkg.json') }}
+          triplet: ${{ matrix.triplet }}
+          cache: "true"
 
       # Release, without the tests: only the program under measurement.
       - name: Configure
@@ -121,6 +84,7 @@ jobs:
         env:
           VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
           VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+          OVERLAY_TRIPLETS: ${{ github.workspace }}/cmake/vcpkg-triplets
         run: |
           mkdir -p "$VCPKG_CACHE_DIR"
           export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
@@ -138,6 +102,7 @@ jobs:
               if cmake -S . -B build/native "${platform_options[@]}" \
                   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
                   -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DVCPKG_OVERLAY_TRIPLETS="$OVERLAY_TRIPLETS" \
                   -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
                   -DTAXBROKER_BUILD_TESTS=OFF \
                   -DCMAKE_BUILD_TYPE=Release; then

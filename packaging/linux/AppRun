@@ -1,7 +1,7 @@
 #!/bin/sh
 # The entry of the AppImage: a double click (no arguments) starts the server, which opens the
 # browser; with arguments the same file runs the command line program, for example
-# `TaxBrokerReport-2.0.0-x86_64.AppImage report --help`.
+# `TaxBrokerReport-2.0.0-<cpu>.AppImage report --help` (<cpu> is x86_64 or aarch64).
 here="$(dirname "$(readlink -f "$0")")"
 
 if [ "$#" -eq 0 ]; then

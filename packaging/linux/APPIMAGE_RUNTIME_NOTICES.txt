@@ -1,10 +1,11 @@
 The AppImage runtime
 ====================
 
-The file TaxBrokerReport-<version>-x86_64.AppImage starts with the AppImage "type 2" runtime
-(release 20251108 of https://github.com/AppImage/type2-runtime, file runtime-x86_64), which
-mounts the SquashFS image behind it. The runtime is not part of TaxBrokerReport. It is copied
-unchanged from that release; its SHA-256 is written in docker/Dockerfile.
+The file TaxBrokerReport-<version>-<cpu>.AppImage (<cpu> is x86_64 or aarch64) starts with the
+AppImage "type 2" runtime (release 20251108 of https://github.com/AppImage/type2-runtime, file
+runtime-x86_64 or runtime-aarch64, the one of the CPU), which mounts the SquashFS image behind
+it. The runtime is not part of TaxBrokerReport. It is copied unchanged from that release; its
+SHA-256 is written in docker/Dockerfile.
 
 The runtime's own code is MIT licensed. The release links these libraries statically (from the
 build files of the release; check them there for the exact versions):

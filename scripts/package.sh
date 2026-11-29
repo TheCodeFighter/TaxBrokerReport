@@ -9,12 +9,17 @@ usage() {
     cat <<'EOF2'
 Usage: package.sh
 
-  Makes the Linux packages in build/package (the folder is emptied first):
+  Makes the Linux packages in build/package (the folder is emptied first) for the CPU of this
+  computer; the image is built here, so the binaries are of this CPU:
 
-    taxbroker-<version>-linux-x86_64.tar.gz
-    taxbroker_<version>_amd64.deb
-    TaxBrokerReport-<version>-x86_64.AppImage
-    SHA256SUMS
+    x86_64:   taxbroker-<version>-linux-x86_64.tar.gz
+              taxbroker_<version>_amd64.deb
+              TaxBrokerReport-<version>-x86_64.AppImage
+    aarch64:  taxbroker-<version>-linux-aarch64.tar.gz
+              taxbroker_<version>_arm64.deb
+              TaxBrokerReport-<version>-aarch64.AppImage
+
+    and SHA256SUMS
 
   The static binaries come from the production image (the builder stage of docker/Dockerfile),
   so a source change builds the whole application again; run it after scripts/build.sh prod to
