@@ -3,6 +3,16 @@ TaxBrokerReport: third-party notices
 The taxbroker and taxbroker_server executables are linked statically, so they contain code and
 data from the components below. Each component keeps its own licence; its full text follows.
 
+Which components are in which package:
+- Every package: spdlog, {fmt}, csv-parser, mio, nlohmann/json, pugixml, Preact, the ib-edavki
+  reference data, the ECB rates and Boost.
+- Linux packages only: musl libc and the GCC runtime libraries. Their Boost is 1.84.0 (Alpine).
+- Windows and macOS packages: Boost 1.92.0 (the version of the vcpkg baseline named in
+  vcpkg.json). The Windows programs link the Microsoft C and C++ runtime statically; it is part
+  of Visual Studio and needs no notice here. The macOS programs use the C++ library and the C
+  library of macOS, which are not shipped.
+- libxml2 (MIT) is used by the tests only and is not in any package.
+
 - spdlog 1.15.3, MIT, https://github.com/gabime/spdlog
 - {fmt} 11.2.0 (bundled with spdlog), MIT, https://github.com/fmtlib/fmt
 - CSV for C++ (csv-parser) 2.5.2, MIT, https://github.com/vincentlaucsb/csv-parser
@@ -19,10 +29,11 @@ data from the components below. Each component keeps its own licence; its full t
   Source: ECB statistics. Reformatted to the columns currency, date and rate; the values are
   unchanged. Reused under the ECB policy regarding the reuse of ESCB statistics: free reuse on the
   condition that the source is quoted and that the statistics are not modified.
-- Boost 1.84.0 (header-only libraries), BSL-1.0, https://www.boost.org
-- musl libc 1.2.6, MIT (details in its notice), https://musl.libc.org
-- GCC 15.2.0 runtime libraries (libstdc++, libgcc, libgcc_eh, libssp_nonshared, crtbegin,
-  crtend), GPL-3.0 with the GCC Runtime Library Exception 3.1, https://gcc.gnu.org
+- Boost 1.84.0 (Linux) or 1.92.0 (Windows, macOS) (header-only libraries), BSL-1.0,
+  https://www.boost.org
+- musl libc 1.2.6 (Linux only), MIT (details in its notice), https://musl.libc.org
+- GCC 15.2.0 runtime libraries (Linux only; libstdc++, libgcc, libgcc_eh, libssp_nonshared,
+  crtbegin, crtend), GPL-3.0 with the GCC Runtime Library Exception 3.1, https://gcc.gnu.org
 
 The GCC Runtime Library Exception allows the executables to be distributed under the project's
 own licence. The exception text follows; the GPL-3.0 text is at
@@ -296,7 +307,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Boost 1.84.0
+Boost (1.84.0 on Linux, 1.92.0 on Windows and macOS)
 ================================================================================
 
 Boost Software License - Version 1.0 - August 17th, 2003

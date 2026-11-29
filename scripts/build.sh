@@ -7,7 +7,7 @@ source "$script_dir/lib.sh"
 
 usage() {
     cat <<'EOF'
-Usage: build.sh [dev|image|e2e-image|docker-build|prod]
+Usage: build.sh [dev|image|e2e-image|docker-build|prod|release-tests]
 
     dev            Remove build/dev, then compile the backend and the debug tools
                    from scratch with Clang + Ninja (default). Needs the dev image.
@@ -17,6 +17,9 @@ Usage: build.sh [dev|image|e2e-image|docker-build|prod]
     docker-build   Build the dev image, then run the dev build.
     prod           Build the production image and copy its static taxbroker and
                    taxbroker_server binaries to build/static.
+    release-tests  Build the unit tests on the Release build of the production image
+                   (static-pie programs, hardening options) and run them; fails when a
+                   test fails. Needs no dev image.
 EOF
 }
 
@@ -46,6 +49,9 @@ elif [[ "$mode" == "prod" ]]; then
     trap 'docker rm "$container_id" >/dev/null' EXIT
     docker cp "$container_id:/app/taxbroker" "$static_dir/taxbroker"
     docker cp "$container_id:/app/taxbroker_server" "$static_dir/taxbroker_server"
+elif [[ "$mode" == "release-tests" ]]; then
+    echo "==> Building and running the unit tests on the Release build..."
+    compose build release-tests
 elif [[ "$mode" == "image" ]]; then
     echo "==> Building Docker dev image..."
     compose build dev

@@ -28,9 +28,26 @@ if [[ "$("$input/taxbroker_server" --version)" != "$version_line" ]]; then
     exit 1
 fi
 
-tar_name="taxbroker-$version-linux-x86_64.tar.gz"
-deb_name="taxbroker_${version}_amd64.deb"
-appimage_name="TaxBrokerReport-$version-x86_64.AppImage"
+# The CPU of the package is the CPU of the container (the binaries were built on it): the names
+# follow the tar and AppImage convention (x86_64, aarch64) and the Debian one (amd64, arm64).
+case "$(uname -m)" in
+    x86_64)
+        cpu="x86_64"
+        deb_arch="amd64"
+        ;;
+    aarch64 | arm64)
+        cpu="aarch64"
+        deb_arch="arm64"
+        ;;
+    *)
+        echo "Unsupported CPU: $(uname -m) (x86_64 and aarch64 are supported)." >&2
+        exit 1
+        ;;
+esac
+
+tar_name="taxbroker-$version-linux-$cpu.tar.gz"
+deb_name="taxbroker_${version}_${deb_arch}.deb"
+appimage_name="TaxBrokerReport-$version-$cpu.AppImage"
 
 # Sets the time of everything under a folder to the source date (the folder too).
 set_times() {
@@ -38,7 +55,7 @@ set_times() {
 }
 
 # The README with the version.
-sed "s/@VERSION@/$version/g" "$input/packaging/README.txt" >"$work/README.txt"
+sed -e "s/@VERSION@/$version/g" -e "s/@ARCH@/$cpu/g" "$input/packaging/README.txt" >"$work/README.txt"
 
 # The icon: the project image as a 256 x 256 PNG without date chunks.
 magick "$input/icon.jpg" -resize 256x256 -background none -gravity center -extent 256x256 \
@@ -47,7 +64,7 @@ magick "$input/icon.jpg" -resize 256x256 -background none -gravity center -exten
 mkdir -p "$output"
 
 # ---- 1. tar.gz: one folder to unpack and run
-folder="taxbroker-$version-linux-x86_64"
+folder="taxbroker-$version-linux-$cpu"
 mkdir -p "$work/tar/$folder"
 install -m 0755 "$input/taxbroker" "$input/taxbroker_server" "$work/tar/$folder/"
 install -m 0644 "$input/LICENSE" "$input/THIRD_PARTY_NOTICES.txt" "$work/tar/$folder/"
@@ -81,7 +98,7 @@ chmod 0644 "$deb/usr/share/doc/taxbroker/copyright"
 # The size in KiB of the files, without the control folder. The apparent size does not depend
 # on the file system, so the control file (and the .deb) is the same on every computer.
 installed_size="$(du -sk --apparent-size --exclude=DEBIAN "$deb" | cut -f1)"
-sed -e "s/@VERSION@/$version/" -e "s/@INSTALLED_SIZE@/$installed_size/" \
+sed -e "s/@VERSION@/$version/" -e "s/@INSTALLED_SIZE@/$installed_size/" -e "s/@DEB_ARCH@/$deb_arch/" \
     "$input/packaging/control.in" >"$deb/DEBIAN/control"
 chmod 0644 "$deb/DEBIAN/control"
 find "$deb" -type d -exec chmod 0755 {} +
@@ -106,7 +123,7 @@ set_times "$appdir"
 # explicit time options together with it.
 mksquashfs "$appdir" "$work/appimage.squashfs" -noappend -quiet -no-progress -comp zstd \
     -Xcompression-level 15 -all-root -no-xattrs -processors 1
-cat "$input/runtime-x86_64" "$work/appimage.squashfs" >"$output/$appimage_name"
+cat "$input/runtime" "$work/appimage.squashfs" >"$output/$appimage_name"
 chmod 0755 "$output/$appimage_name"
 
 # ---- 4. checks of the entry and the sums

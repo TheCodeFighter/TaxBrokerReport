@@ -1,3 +1,10 @@
+# The tests find their fixtures from `__FILE__` (the folder of the test source). The release
+# builds rewrite `__FILE__` with the path maps of the root CMakeLists.txt, which belong to the
+# programs that are shipped, not to the tests: drop them here (the folder of this file only).
+get_property(TBR_TEST_COMPILE_OPTIONS DIRECTORY PROPERTY COMPILE_OPTIONS)
+list(FILTER TBR_TEST_COMPILE_OPTIONS EXCLUDE REGEX "file-prefix-map|d1trimfile")
+set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "${TBR_TEST_COMPILE_OPTIONS}")
+
 include(FetchContent)
 FetchContent_Declare(
   googletest

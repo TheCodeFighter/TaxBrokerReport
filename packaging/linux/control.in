@@ -1,6 +1,6 @@
 Package: taxbroker
 Version: @VERSION@
-Architecture: amd64
+Architecture: @DEB_ARCH@
 Maintainer: David Ogorevc <tax.brokerage.report@gmail.com>
 Installed-Size: @INSTALLED_SIZE@
 Section: misc

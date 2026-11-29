@@ -165,8 +165,9 @@ scripts/smoke_package.sh build/package  # checks them (Docker, curl and tar are 
 ```
 
 The output is always in `build/package/` of the checkout (the folder is emptied at every run;
-`build/` is ignored by git). After a run it holds exactly these four files, with the version of
-`CMakeLists.txt` in the names:
+`build/` is ignored by git). The packages are of the CPU of the computer that runs the script (the
+image is built there, natively; no emulation). After a run it holds exactly these four files,
+with the version of `CMakeLists.txt` in the names:
 
 ```text
 build/package/taxbroker-2.0.0-linux-x86_64.tar.gz
@@ -174,6 +175,11 @@ build/package/taxbroker_2.0.0_amd64.deb
 build/package/TaxBrokerReport-2.0.0-x86_64.AppImage
 build/package/SHA256SUMS
 ```
+
+On an arm64 computer (for example the `ubuntu-24.04-arm` runner) the names are
+`taxbroker-2.0.0-linux-aarch64.tar.gz`, `taxbroker_2.0.0_arm64.deb` and
+`TaxBrokerReport-2.0.0-aarch64.AppImage`; the AppImage runtime of the matching CPU is downloaded
+(its SHA-256 for each CPU is in the Dockerfile).
 
 To try the result by hand, for example `sudo apt install ./build/package/taxbroker_2.0.0_amd64.deb`
 or `chmod +x build/package/TaxBrokerReport-2.0.0-x86_64.AppImage`, then run it. The script prints
@@ -202,14 +208,44 @@ the folder listing when it ends.
   tar.gz and the AppImage (start, the page and the three assets, SIGHUP, SIGTERM, exit code 0, the
   launch file gone). The menu entry is validated by `desktop-file-validate` while the packages
   are made.
-- **CI.** The `Production image` job runs both scripts on every pull request and every push; a
-  push to `main` uploads `build/package/` as the artifact `taxbroker-linux-x86_64-<commit>`.
-  `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that the tag is `v`
-  plus the version of `CMakeLists.txt`, runs the whole CI (`workflow_call`; the coverage jobs run on
-  pull requests only), then makes a draft GitHub Release from the packages that CI built and
-  checked (the artifact of the `Production image` job). The workflow publishes nothing: the
-  maintainer publishes the draft in GitHub. The artifact download drops the executable bit of the
-  AppImage, so the README tells users to `chmod +x` it.
+- **CI.** The `Production image` job runs on two runners, `ubuntu-latest` (x86-64) and
+  `ubuntu-24.04-arm` (named `Production image (arm64)`, not a required check). Each builds the
+  production image, checks the hardening of the programs (`file`, `readelf`), runs the unit tests
+  on the Release build (`scripts/build.sh release-tests`: the Dockerfile stage `release-tests`, the
+  optimized code with the hardening options and the real frontend, which the Debug jobs do not
+  test), makes the packages with `scripts/package.sh` and checks them with
+  `scripts/smoke_package.sh`; a push to `main` uploads `build/package/` as the artifact
+  `taxbroker-linux-<cpu>-<commit>`. The static binaries for the browser tests are x86-64 only.
+- **Windows and macOS packages.** `.github/workflows/native-packages.yml` runs on every pull
+  request (not one that changes only `docs/` or Markdown files), every push to `main`, by hand and
+  in the release workflow; it is not a required check. The job `Frontend files` builds the four
+  frontend files with the Dockerfile stage `frontend-dist`. Then one job per package
+  (`windows-2022` x64, `macos-26` arm64, `macos-15-intel` x86-64; the Intel label is the last Intel
+  image GitHub offers, retired in 2027, one field of the matrix) builds Release with vcpkg and no
+  cache, runs the unit, boundary and parse mode tests on that Release build, checks the programs
+  (Windows: `dumpbin` for Control Flow Guard, CET, ASLR and no dependency on the C runtime DLLs;
+  macOS: `minos 11.0`, the CPU with `lipo`, only system libraries with `otool -L`, no link warning
+  about a newer macOS version; both: no build machine folder in the programs), makes the package
+  (`packaging/windows/make_package.sh`: one zip with the two `.exe`, the licence, the notices and
+  the README; `packaging/macos/make_package.sh`: `TaxBrokerReport.app` signed ad hoc in a `.dmg`
+  with a link to Applications), checks it with `scripts/smoke_native_package.sh` (the files,
+  `--version`, the report against the golden Doh-KDVP file, the server with the real frontend, the
+  login, the Quit request and exit code 0; macOS also the signature, the property list and a stop
+  by SIGTERM) and uploads it with its `SHA256SUMS` as `taxbroker-windows-x64-<commit>`,
+  `taxbroker-macos-arm64-<commit>` or `taxbroker-macos-x86_64-<commit>`. The Release build sets
+  `_MSVC_STL_HARDENING` (Visual Studio 2022 17.14 or newer is required), the libc++ fast hardening
+  mode, `/Brepro` and the path maps that keep the build folders out of the programs.
+  The Windows programs carry an icon and version information (`resources/windows/`), the app
+  has the bundle id `io.github.thecodefighter.taxbrokerreport` and the minimum macOS 11.0. Nothing
+  is signed yet: the README of each package tells how to open the first start.
+- **Release.** `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
+  the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI (`workflow_call`; the
+  coverage jobs run on pull requests only) and the native packages workflow in parallel, and makes
+  a draft GitHub Release from the packages they built and checked: nine package files (Linux
+  x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files) and one
+  `SHA256SUMS` over them, written after every artifact's own sums were checked. The workflow
+  publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the
+  executable bit of the AppImage, so the README tells users to `chmod +x` it.
 - **The server stops** by itself (3 minutes without a login, 60 minutes without use, 10 seconds
   after the last browser tab closed; the last one only for a native start, not in Docker), from the
   "Quit the program" button (`POST /api/quit`), and on SIGINT, SIGTERM and SIGHUP; see R21 and R22
@@ -423,9 +459,14 @@ AppleClang on arm64) and are raised by hand: a `latest` label moves to a new ima
   `FetchContent`, as in Docker. To raise the vcpkg baseline, change `builtin-baseline` in
   `vcpkg.json` only; the jobs read it from there.
 - **Cache:** the built vcpkg packages are cached per runner image, triplet, vcpkg commit and
-  `vcpkg.json`; there is no fallback to an older key.
+  `vcpkg.json` and the overlay triplets; there is no fallback to an older key. The fetch of vcpkg
+  and the optional cache are one composite action, `.github/actions/vcpkg-setup`, which the
+  release package jobs use without the cache.
 - **Triplets:** `x64-windows-static` (the static C runtime, `/MT`, as the release is built) and
-  `arm64-osx`. `macos-26` is arm64 only.
+  `arm64-osx` (and `x64-osx` for the Intel package). The macOS triplets are our own copies in
+  `cmake/vcpkg-triplets/` (passed as `VCPKG_OVERLAY_TRIPLETS`) with the deployment target 11.0, so
+  the vcpkg libraries are built for the same macOS version as the programs. `macos-26` is arm64
+  only.
 - **Build:** a Debug build in `build/native` of `taxbroker_unit_tests`, `taxbroker` and
   `taxbroker_server`. Windows uses the Visual Studio 17 2022 generator, macOS the default one.
   `CMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON` makes a missing libxml2 fail the job, so the XSD tests

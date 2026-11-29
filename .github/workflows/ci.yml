@@ -150,64 +150,15 @@ jobs:
         shell: bash
         run: git config --show-origin core.autocrlf || echo "core.autocrlf is not set"
 
-      # The runner's own vcpkg moves with the image, so vcpkg is fetched at the commit that
-      # vcpkg.json names (the builtin-baseline). Only that one commit is fetched.
-      - name: Read the vcpkg commit
+      # vcpkg at the commit of vcpkg.json, with the cache of the packages it builds (the same steps
+      # as the release jobs in native-packages.yml, which build without the cache).
+      - name: Set up vcpkg
         id: vcpkg
         if: steps.changes.outputs.run == 'true'
-        shell: bash
-        run: |
-          sha="$(jq -r '."builtin-baseline"' vcpkg.json)"
-
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "vcpkg.json has no builtin-baseline commit SHA" >&2
-              exit 1
-          fi
-
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # ImageOS and ImageVersion are runner variables, which the expressions cannot read.
-          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-          echo "root=$RUNNER_TEMP/vcpkg" >> "$GITHUB_OUTPUT"
-          echo "cache=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch vcpkg
-        if: steps.changes.outputs.run == 'true'
-        shell: bash
-        env:
-          VCPKG_SHA: ${{ steps.vcpkg.outputs.sha }}
-          VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
-        run: |
-          mkdir -p "$VCPKG_ROOT_DIR"
-          cd "$VCPKG_ROOT_DIR"
-          git init --quiet
-          git remote add origin https://github.com/microsoft/vcpkg.git
-          git fetch --depth 1 origin "$VCPKG_SHA"
-          git checkout --quiet FETCH_HEAD
-
-          if [[ "$(git rev-parse HEAD)" != "$VCPKG_SHA" ]]; then
-              echo "vcpkg is not at the commit of vcpkg.json" >&2
-              exit 1
-          fi
-
-      - name: Bootstrap vcpkg (Windows)
-        if: steps.changes.outputs.run == 'true' && runner.os == 'Windows'
-        shell: cmd
-        run: '"%RUNNER_TEMP%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics'
-
-      - name: Bootstrap vcpkg (macOS)
-        if: steps.changes.outputs.run == 'true' && runner.os == 'macOS'
-        shell: bash
-        run: '"$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics'
-
-      # The cache holds the packages vcpkg builds. The key has the image version, the triplet,
-      # the vcpkg commit and the manifest, with no fallback to an older key. A pull request
-      # writes only its own cache scope, so it cannot change the cache of main.
-      - name: Cache the vcpkg packages
-        if: steps.changes.outputs.run == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/vcpkg-setup
         with:
-          path: ${{ steps.vcpkg.outputs.cache }}
-          key: vcpkg-${{ steps.vcpkg.outputs.image }}-${{ matrix.triplet }}-${{ steps.vcpkg.outputs.sha }}-${{ hashFiles('vcpkg.json') }}
+          triplet: ${{ matrix.triplet }}
+          cache: "true"
 
       - name: Configure
         if: steps.changes.outputs.run == 'true'
@@ -215,6 +166,8 @@ jobs:
         env:
           VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
           VCPKG_CACHE_DIR: ${{ steps.vcpkg.outputs.cache }}
+          # Our own triplets: the macOS ones set the deployment target for the vcpkg libraries.
+          OVERLAY_TRIPLETS: ${{ github.workspace }}/cmake/vcpkg-triplets
         run: |
           mkdir -p "$VCPKG_CACHE_DIR"
           export VCPKG_DEFAULT_BINARY_CACHE="$VCPKG_CACHE_DIR"
@@ -234,6 +187,7 @@ jobs:
               if cmake -S . -B build/native "${platform_options[@]}" \
                   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_DIR/scripts/buildsystems/vcpkg.cmake" \
                   -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+                  -DVCPKG_OVERLAY_TRIPLETS="$OVERLAY_TRIPLETS" \
                   -DCMAKE_REQUIRE_FIND_PACKAGE_LibXml2=ON \
                   -DCMAKE_BUILD_TYPE=Debug; then
                   exit 0
@@ -341,10 +295,23 @@ jobs:
           otool -l "$SERVER_BINARY" | grep -E "minos 11\.0"
 
   production-image:
-    # Keep this name stable: the main-branch protection rule should require this check.
-    name: Production image
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Keep these names stable: the main-branch protection rule requires `Production image` (the
+    # x86-64 job, whose suffix is empty); `Production image (arm64)` is not a required check.
+    name: Production image${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            suffix: ""
+            cpu: x86_64
+          # A native arm64 runner (no emulation): the build, the packages and the smoke test all
+          # run on aarch64.
+          - runner: ubuntu-24.04-arm
+            suffix: " (arm64)"
+            cpu: aarch64
 
     steps:
       - name: Checkout repository
@@ -389,6 +356,12 @@ jobs:
 
           exit "$failed"
 
+      # The unit tests on the Release build of the production image (the optimized code with the
+      # hardening options and the static programs), which the Debug build in the other jobs does
+      # not test.
+      - name: Run the unit tests on the Release build
+        run: scripts/build.sh release-tests
+
       # The tar.gz, the .deb and the AppImage, made from the production image's binaries. The same
       # script makes them on the maintainer's computer.
       - name: Make the Linux packages
@@ -399,11 +372,14 @@ jobs:
       - name: Check the Linux packages
         run: scripts/smoke_package.sh build/package
 
-      # The browser tests job runs these same binaries. The tar archive keeps the executable bits.
+      # The browser tests job runs these same binaries (x86-64 only). The tar archive keeps the
+      # executable bits.
       - name: Save the static binaries for the browser tests
+        if: matrix.cpu == 'x86_64'
         run: tar -C build/static -cf "$RUNNER_TEMP/static-binaries.tar" taxbroker taxbroker_server
 
       - name: Upload the static binaries for the browser tests
+        if: matrix.cpu == 'x86_64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: static-binaries
@@ -423,7 +399,7 @@ jobs:
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: taxbroker-linux-x86_64-${{ steps.package.outputs.short_sha }}
+          name: taxbroker-linux-${{ matrix.cpu }}-${{ steps.package.outputs.short_sha }}
           path: build/package/
           if-no-files-found: error
           retention-days: 30
