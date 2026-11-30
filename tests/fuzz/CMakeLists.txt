@@ -53,3 +53,43 @@ target_link_libraries(answers_fuzz PRIVATE taxbroker_api taxbroker_core)
 
 target_compile_options(answers_fuzz PRIVATE -fsanitize=fuzzer)
 target_link_options(answers_fuzz PRIVATE -fsanitize=fuzzer)
+
+# The readers of the files a user supplies: the ECB rate file, the reference files and the
+# taxpayer JSON.
+add_executable(ecb_fuzz ecb_fuzz.cpp)
+
+target_include_directories(ecb_fuzz PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CSV_PARSER_INCLUDE_DIR}
+)
+
+target_link_libraries(ecb_fuzz PRIVATE taxbroker_core)
+
+target_compile_options(ecb_fuzz PRIVATE -fsanitize=fuzzer)
+target_link_options(ecb_fuzz PRIVATE -fsanitize=fuzzer)
+
+add_executable(reference_fuzz reference_fuzz.cpp)
+
+target_include_directories(reference_fuzz PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CSV_PARSER_INCLUDE_DIR}
+)
+
+target_link_libraries(reference_fuzz PRIVATE taxbroker_core)
+
+target_compile_options(reference_fuzz PRIVATE -fsanitize=fuzzer)
+target_link_options(reference_fuzz PRIVATE -fsanitize=fuzzer)
+
+add_executable(taxpayer_fuzz taxpayer_fuzz.cpp)
+
+target_include_directories(taxpayer_fuzz PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+)
+
+target_link_libraries(taxpayer_fuzz PRIVATE taxbroker_api taxbroker_core)
+
+target_compile_options(taxpayer_fuzz PRIVATE -fsanitize=fuzzer)
+target_link_options(taxpayer_fuzz PRIVATE -fsanitize=fuzzer)
