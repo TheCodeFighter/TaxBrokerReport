@@ -7,10 +7,14 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
+#include <variant>
+#include <vector>
 
 namespace {
 
@@ -27,14 +31,50 @@ std::string_view filingWord(FilingType aType) {
     return aType == FilingType::SelfReport ? "self_report" : "original";
 }
 
-/// The message parameters without `name`, which holds the name of a supplied reference file.
-Json messageParamsWithoutName(const std::vector<MessageParam>& aParams) {
+/// The parameters that hold the text of a file cell or attribute: with a shifted column it can be
+/// a name, so the report keeps such a value only when it looks like a code.
+constexpr std::array<std::string_view, 4> kCellTextParams{"type", "category", "assetClass", "code"};
+constexpr std::size_t kMaxCodeLength = 40;
+
+/// True for 1 to 40 characters of `A-Z`, `0-9`, `_` and `-` (BUY, TRADING, STOCK, IBLLC-US).
+bool isShortCode(std::string_view aText) {
+    if (aText.empty() || aText.size() > kMaxCodeLength)
+    {
+        return false;
+    }
+
+    return std::all_of(aText.begin(), aText.end(), [](char aChar) {
+        return (aChar >= 'A' && aChar <= 'Z') || (aChar >= '0' && aChar <= '9') || aChar == '_' ||
+               aChar == '-';
+    });
+}
+
+/// True for a parameter the report keeps: never `name` (the name of a supplied reference file),
+/// and a cell text only when it is a short code.
+bool keepsParam(const MessageParam& aParam) {
+    if (aParam.mName == "name")
+    {
+        return false;
+    }
+
+    const bool cellText = std::find(kCellTextParams.begin(), kCellTextParams.end(), aParam.mName) !=
+                          kCellTextParams.end();
+
+    if (!cellText)
+    {
+        return true;
+    }
+
+    const std::string* text = std::get_if<std::string>(&aParam.mValue);
+
+    return text != nullptr && isShortCode(*text);
+}
+
+/// The message parameters the support report may hold (see keepsParam).
+Json safeMessageParams(const std::vector<MessageParam>& aParams) {
     std::vector<MessageParam> kept;
 
-    std::copy_if(aParams.begin(),
-                 aParams.end(),
-                 std::back_inserter(kept),
-                 [](const MessageParam& aParam) { return aParam.mName != "name"; });
+    std::copy_if(aParams.begin(), aParams.end(), std::back_inserter(kept), keepsParam);
 
     return api::detail::messageParamsToJson(kept);
 }
@@ -96,7 +136,7 @@ Json diagnosticJson(const ApplicationDiagnostic& aDiagnostic) {
     if (aDiagnostic.mMessageKey)
     {
         serialized["messageKey"] = messageDefinition(*aDiagnostic.mMessageKey).mId;
-        serialized["messageParams"] = messageParamsWithoutName(aDiagnostic.mMessageParams);
+        serialized["messageParams"] = safeMessageParams(aDiagnostic.mMessageParams);
     }
 
     if (aDiagnostic.mField)

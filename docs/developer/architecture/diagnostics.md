@@ -1456,7 +1456,10 @@ end. The same run gives the same bytes. `supportReportVersion` is 1.
   `messageParams`, `field`, `isin`, `taxDate`, `affectedReports` and `sources`. A source is the
   number of the file in the request (1 is the first file) and the row; never the file name.
   `messageParams` leaves out `name`, because that parameter holds the name of a supplied
-  reference file.
+  reference file. `type`, `category`, `assetClass` and `code` hold the text of a file cell or
+  attribute, which a shifted column can turn into a name: the report keeps such a value only when
+  it is a short code (1 to 40 characters of `A-Z`, `0-9`, `_` and `-`, such as `TRADING` or
+  `IBLLC-US`) and leaves the parameter out otherwise.
 - `inputFault` instead of `result` and `diagnostics`, when a supplied rate or reference file stops
   the run: the `kind` (`rate_file` or `reference_file`) and the `messageKey`. The command line
   writes this report only with `--support-report`. The server keeps the fault of the last upload

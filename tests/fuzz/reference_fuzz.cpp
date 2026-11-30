@@ -43,7 +43,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* aData, std::size_t aSi
 
     if (loaded.mCatalogue.has_value())
     {
-        // Looks up the payers and the treaty texts the way a run does.
+        // Looks up each payer by its ISIN, the way a run does.
         for (const PayerEntry& payer : loaded.mCatalogue->payers())
         {
             (void)loaded.mCatalogue->findPayer(payer.mIsin);

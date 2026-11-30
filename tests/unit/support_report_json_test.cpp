@@ -1,5 +1,6 @@
 #include "taxbroker/api/support_report_json.hpp"
 #include "taxbroker/application_result.hpp"
+#include "taxbroker/statement_merger.hpp"
 #include "utils/date_utils.hpp"
 
 #include <gtest/gtest.h>
@@ -93,6 +94,166 @@ TEST(SupportReportJsonUnitTest, AYearAndADateParameterStayInTheMessageParams) {
     EXPECT_EQ(report["result"]["counts"]["warnings"], 1);
     EXPECT_EQ(report["result"]["counts"]["byCode"],
               Json::parse(R"({"official_rate_file_incomplete": 1})"));
+}
+
+TEST(SupportReportJsonUnitTest, ARowTypeThatIsNotAShortCodeIsLeftOutOfTheMessageParams) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    // A shifted column put an instrument name into `type`; `category` is a code of the file.
+    auto message = makeDiagnosticMessage(
+        MessageKey::UnknownRowType,
+        {textParam("type", "Private Name Inc."), textParam("category", "TRADING")});
+
+    input.mMergeDiagnostics = {SourcedParseDiagnostic{
+        .mSourceIndex = 0,
+        .mBroker = Broker::TradeRepublic,
+        .mDiagnostic =
+            ParseDiagnostic{
+                .mSeverity = DiagnosticSeverity::Error,
+                .mCode = DiagnosticCode::UnknownRowType,
+                .mSourceFile = "export.csv",
+                .mRowIndex = 2,
+                .mField = "type",
+                .mMessage = std::move(message.mEnglish),
+                .mMessageKey = message.mKey,
+                .mMessageParams = std::move(message.mParams),
+            },
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+    const Json& diagnostic = report["diagnostics"][0];
+
+    EXPECT_EQ(diagnostic["code"], "unknown_row_type");
+    EXPECT_EQ(diagnostic["messageKey"], "unknown_row_type");
+    EXPECT_EQ(diagnostic["messageParams"], Json::parse(R"({"category": "TRADING"})"));
+    EXPECT_EQ(report.dump().find("Private Name"), std::string::npos);
+}
+
+TEST(SupportReportJsonUnitTest, AnUppercaseRowTypeStaysInTheMessageParams) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    auto message =
+        makeDiagnosticMessage(MessageKey::UnknownRowType,
+                              {textParam("type", "NEW_KIND_2"), textParam("category", "TRADING")});
+
+    input.mMergeDiagnostics = {SourcedParseDiagnostic{
+        .mSourceIndex = 0,
+        .mBroker = Broker::TradeRepublic,
+        .mDiagnostic =
+            ParseDiagnostic{
+                .mSeverity = DiagnosticSeverity::Error,
+                .mCode = DiagnosticCode::UnknownRowType,
+                .mSourceFile = "export.csv",
+                .mRowIndex = 2,
+                .mField = "type",
+                .mMessage = std::move(message.mEnglish),
+                .mMessageKey = message.mKey,
+                .mMessageParams = std::move(message.mParams),
+            },
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+
+    EXPECT_EQ(report["diagnostics"][0]["messageParams"],
+              Json::parse(R"({"type": "NEW_KIND_2", "category": "TRADING"})"));
+}
+
+TEST(SupportReportJsonUnitTest, ABrokerEntityCodeStaysInTheMessageParams) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    auto message = makeDiagnosticMessage(MessageKey::InterestPayerNotFoundUnknownEntity,
+                                         {textParam("code", "IBLLC-US")});
+
+    input.mProcessingDiagnostics = {ProcessingDiagnostic{
+        .mSeverity = DiagnosticSeverity::Warning,
+        .mCode = ProcessingDiagnosticCode::InterestPayerNotFound,
+        .mContext = {.mStage = PipelineStage::FifoTax,
+                     .mAffectedReports = {ReportType::OtherInterest}},
+        .mMessage = std::move(message.mEnglish),
+        .mMessageKey = message.mKey,
+        .mMessageParams = std::move(message.mParams),
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+
+    EXPECT_EQ(report["diagnostics"][0]["messageParams"], Json::parse(R"({"code": "IBLLC-US"})"));
+}
+
+TEST(SupportReportJsonUnitTest, ABrokerEntityTextWithSpacesIsLeftOutOfTheMessageParams) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    // The entity attribute is free text of the file.
+    auto message = makeDiagnosticMessage(MessageKey::InterestPayerNotFoundUnknownEntity,
+                                         {textParam("code", "Private Entity Literal")});
+
+    input.mProcessingDiagnostics = {ProcessingDiagnostic{
+        .mSeverity = DiagnosticSeverity::Warning,
+        .mCode = ProcessingDiagnosticCode::InterestPayerNotFound,
+        .mContext = {.mStage = PipelineStage::FifoTax,
+                     .mAffectedReports = {ReportType::OtherInterest}},
+        .mMessage = std::move(message.mEnglish),
+        .mMessageKey = message.mKey,
+        .mMessageParams = std::move(message.mParams),
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+
+    EXPECT_EQ(report["diagnostics"][0]["messageKey"], "interest_payer_not_found.unknown_entity");
+    EXPECT_EQ(report["diagnostics"][0]["messageParams"], Json::object());
+    EXPECT_EQ(report.dump().find("Private Entity"), std::string::npos);
+}
+
+TEST(SupportReportJsonUnitTest, AnAssetClassOf40CharactersStays) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    // 40 characters: the longest code the report keeps.
+    auto message = makeDiagnosticMessage(
+        MessageKey::UnsupportedAssetClassTaxUnsupported,
+        {textParam("assetClass", "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ")});
+
+    input.mMergeDiagnostics = {SourcedParseDiagnostic{
+        .mSourceIndex = 0,
+        .mBroker = Broker::TradeRepublic,
+        .mDiagnostic =
+            ParseDiagnostic{
+                .mSeverity = DiagnosticSeverity::Warning,
+                .mCode = DiagnosticCode::UnsupportedAssetClass,
+                .mSourceFile = "export.csv",
+                .mRowIndex = 2,
+                .mField = "asset_class",
+                .mMessage = std::move(message.mEnglish),
+                .mMessageKey = message.mKey,
+                .mMessageParams = std::move(message.mParams),
+            },
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+
+    EXPECT_EQ(report["diagnostics"][0]["messageParams"],
+              Json::parse(R"({"assetClass": "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ"})"));
+}
+
+TEST(SupportReportJsonUnitTest, AnAssetClassOf41CharactersIsLeftOut) {
+    ApplicationResultInput input{.mReportingYear = 2024};
+    // 41 characters: one over the longest code the report keeps.
+    auto message = makeDiagnosticMessage(
+        MessageKey::UnsupportedAssetClassTaxUnsupported,
+        {textParam("assetClass", "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJK")});
+
+    input.mMergeDiagnostics = {SourcedParseDiagnostic{
+        .mSourceIndex = 0,
+        .mBroker = Broker::TradeRepublic,
+        .mDiagnostic =
+            ParseDiagnostic{
+                .mSeverity = DiagnosticSeverity::Warning,
+                .mCode = DiagnosticCode::UnsupportedAssetClass,
+                .mSourceFile = "export.csv",
+                .mRowIndex = 2,
+                .mField = "asset_class",
+                .mMessage = std::move(message.mEnglish),
+                .mMessageKey = message.mKey,
+                .mMessageParams = std::move(message.mParams),
+            },
+    }};
+
+    const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));
+
+    EXPECT_EQ(report["diagnostics"][0]["messageParams"], Json::object());
 }
 
 TEST(SupportReportJsonUnitTest, ADohObrFailureQuestionListsItsBrokerAndTheReasonCode) {

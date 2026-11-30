@@ -824,8 +824,9 @@ scripts/fuzz.sh --target taxpayer    # the taxpayer JSON of the CLI file and the
 ```
 
 The two server targets take untrusted bytes from the browser; the last three read files the user
-supplies. They are run by hand (the CI jobs fuzz the two parsers only); a crash or a sanitizer report is the finding. `multipart` also stops
-when a part lies outside the body, a file part is over the limit or there are more than 33 parts.
+supplies. They are run by hand (the CI jobs fuzz the two parsers only); a crash or a sanitizer
+report is the finding. `multipart` also stops when a part lies outside the body, a file part is
+over the limit or there are more than 33 parts.
 Replay a finding with the same `--target`.
 
 A finding prints a `Replay with:` line for each saved input. `--replay` also takes the
