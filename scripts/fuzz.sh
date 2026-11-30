@@ -7,7 +7,7 @@ source "$script_dir/lib.sh"
 
 usage() {
     cat <<'EOF_USAGE'
-Usage: fuzz.sh [--target parser|ibkr|multipart|answers] [--seconds N] [--replay FILE]
+Usage: fuzz.sh [--target parser|ibkr|multipart|answers|ecb|reference|taxpayer] [--seconds N] [--replay FILE]
 
   Builds a libFuzzer target with AddressSanitizer and UndefinedBehaviorSanitizer in build/fuzz
   (from scratch, with Clang) and runs it inside the development container for N seconds (default
@@ -20,6 +20,13 @@ Usage: fuzz.sh [--target parser|ibkr|multipart|answers] [--seconds N] [--replay 
   tests/fuzz/multipart_seeds, corpus runtime/fuzz/corpus-multipart).
   --target answers fuzzes the JSON readers of the answer, delete and upload calls (seeds in
   tests/fuzz/answers_seeds, corpus runtime/fuzz/corpus-answers).
+  --target ecb fuzzes the ECB rate file reader (seeds in tests/fuzz/ecb_seeds, corpus
+  runtime/fuzz/corpus-ecb).
+  --target reference fuzzes the reference file readers: the first byte of an input picks payers,
+  relief statements or broker payers (seeds in tests/fuzz/reference_seeds, corpus
+  runtime/fuzz/corpus-reference).
+  --target taxpayer fuzzes the taxpayer JSON readers (seeds in tests/fuzz/taxpayer_seeds, corpus
+  runtime/fuzz/corpus-taxpayer).
   An input that breaks a check is saved as runtime/fuzz/crash-<hash>.
   --replay runs one saved input again (with the same --target) and runs nothing else. It takes a
   repository-relative path, an absolute host path or the /workspace path that libFuzzer prints.
@@ -37,8 +44,8 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         --target)
-            if [[ $# -lt 2 || ! "$2" =~ ^(parser|ibkr|multipart|answers)$ ]]; then
-                echo "--target requires parser, ibkr, multipart or answers." >&2
+            if [[ $# -lt 2 || ! "$2" =~ ^(parser|ibkr|multipart|answers|ecb|reference|taxpayer)$ ]]; then
+                echo "--target requires parser, ibkr, multipart, answers, ecb, reference or taxpayer." >&2
                 usage >&2
                 exit 1
             fi
@@ -117,6 +124,30 @@ case "$target" in
         max_len=4096
         dict_option=""
         corpus_suffix="-answers"
+        ;;
+    ecb)
+        binary="ecb_fuzz"
+        seed_dirs="/workspace/tests/fuzz/ecb_seeds"
+        seed_pattern="*.csv"
+        max_len=4096
+        dict_option=""
+        corpus_suffix="-ecb"
+        ;;
+    reference)
+        binary="reference_fuzz"
+        seed_dirs="/workspace/tests/fuzz/reference_seeds"
+        seed_pattern="*.bin"
+        max_len=4096
+        dict_option=""
+        corpus_suffix="-reference"
+        ;;
+    taxpayer)
+        binary="taxpayer_fuzz"
+        seed_dirs="/workspace/tests/fuzz/taxpayer_seeds"
+        seed_pattern="*.json"
+        max_len=2048
+        dict_option=""
+        corpus_suffix="-taxpayer"
         ;;
 esac
 

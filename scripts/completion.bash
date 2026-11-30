@@ -175,12 +175,13 @@ _tbr_complete() {
 
 _tbr_build() { _tbr_complete --help :: "words:dev image e2e-image docker-build prod"; }
 _tbr_coverage() { _tbr_complete --help; }
+_tbr_doxygen() { _tbr_complete --check --help :: none; }
 _tbr_cppcheck() { _tbr_complete --reuse-build --help; }
 _tbr_valgrind() {
     _tbr_complete --reuse-build "--part=words:regular csv ecb reference messages all" --help
 }
 _tbr_fuzz() {
-    _tbr_complete "--target=words:parser ibkr multipart answers" --seconds=none --replay=file --help
+    _tbr_complete "--target=words:parser ibkr multipart answers ecb reference taxpayer" --seconds=none --replay=file --help
 }
 _tbr_run() {
     _tbr_complete --reuse-build-backend --reuse-build-frontend --reuse-build --no-browser --help
@@ -228,7 +229,7 @@ _tbr_parse_pool_measure() {
 
 _tbr_profile_input() { _tbr_complete :: file none none; }
 
-_tbr_scripts=(build coverage cppcheck valgrind fuzz format test debug_tests dump_tr_parse
+_tbr_scripts=(build coverage cppcheck doxygen valgrind fuzz format test debug_tests dump_tr_parse
     dump_tr_merge dump_tr_diagnostics dump_tr_fifo dump_tr_kdvp dump_ibkr_parse dump_ecb_rates
     dump_exact_arithmetic report profile parse_pool_measure profile_input run frontend e2e package smoke_package)
 
