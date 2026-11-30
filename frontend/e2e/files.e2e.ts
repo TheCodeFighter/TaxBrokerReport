@@ -27,7 +27,8 @@ describe("files with the same name and in another order", () => {
 
     await startRun(page, { files, year: 2022 });
 
-    // docs/diagnostics.md, "Files with the same name": the list shows the file number.
+    // docs/developer/architecture/diagnostics.md, "Files with the same name": the list shows the
+    // file number.
     const list = await page.locator(".file-list").first().innerText();
 
     expect(list).toContain("export.csv (datoteka 1)");
@@ -92,7 +93,8 @@ describe("files with the same name and in another order", () => {
 
         const text = (await resultRegion(reversed.page).textContent()) ?? "";
 
-        // The names differ, so no number is added (docs/diagnostics.md: only when names collide).
+        // The names differ, so no number is added (docs/developer/architecture/diagnostics.md:
+        // only when names collide).
         expect(text).toContain("trade_republic_2022.csv, vrstica 33, ID transakcije manual-2022-054");
         expect(text).not.toContain("(datoteka");
       } finally {

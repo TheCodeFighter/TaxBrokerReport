@@ -21,7 +21,7 @@ Usage: run.sh [--reuse-build-backend] [--reuse-build-frontend] [--reuse-build] [
                          It needs a server that run.sh built before.
   --no-browser           does not open the launch file, so the one-time link printed by the
                          server stays unused and can be redeemed by hand (see "Manual API test"
-                         in docs/debugging.md).
+                         in docs/developer/debugging/debugging.md).
 EOF
 }
 

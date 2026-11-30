@@ -34,11 +34,11 @@ The taxpayer is the synthetic one of the server tests.
 
 ## Where the values come from
 
-- `XX0000000201`: `docs/fifo.md`, "Cross-broker example". The purchases are at Trade Republic and
+- `XX0000000201`: `docs/developer/finance/fifo.md`, "Cross-broker example". The purchases are at Trade Republic and
   the sales at Interactive Brokers.
-- `XX0000000202`: `docs/fifo.md`, "Identity question". Three split rows of two brokers within 10
+- `XX0000000202`: `docs/developer/finance/fifo.md`, "Identity question". Three split rows of two brokers within 10
   days.
-- `XX0000000203`: `docs/tax_rules.md`, the 30-day rule. The loss sale of 2024-12-20 has a
+- `XX0000000203`: `docs/developer/finance/tax_rules.md`, the 30-day rule. The loss sale of 2024-12-20 has a
   replacement purchase on 2025-01-06 only in the third file.
 
 ## Expected result for 2024

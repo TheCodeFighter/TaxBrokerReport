@@ -243,6 +243,16 @@ body {
   width: min(max(44rem, 66.667vw), 100% - 2 * var(--space-3));
 }
 
+.screen.manual {
+  width: min(max(44rem, 66.667vw), 100% - 2 * var(--space-3));
+}
+
+/* Support and About: 30% wider than the default screen (36rem * 1.3). */
+.screen.support,
+.screen.about {
+  width: min(calc(var(--width-content) * 1.3), 100% - 2 * var(--space-3));
+}
+
 .run-form {
   display: grid;
   gap: var(--space-4);
@@ -1060,4 +1070,25 @@ body {
 
 .payer-option > span {
   display: grid;
+}
+
+/* The Manual page: the sections of the guide and the links to the full guide. */
+.screen.manual h2,
+.screen.manual h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+.screen.manual h3 {
+  font-size: 1.375rem;
+}
+
+.screen.manual :is(p, ul, ol) {
+  margin: 0 0 var(--space-3);
+}
+
+.screen.manual :is(ul, ol) {
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
 }

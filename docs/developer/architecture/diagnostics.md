@@ -7,8 +7,8 @@ answer, and the result of each FURS XML file. It covers the complete run from pa
 generation.
 
 Parser details and event provenance are defined in [`architecture.md`](architecture.md). The rules
-that can produce later diagnostics are defined in [`tax_rules.md`](tax_rules.md),
-[`fifo.md`](fifo.md), and [`calculations.md`](calculations.md).
+that can produce later diagnostics are defined in [`tax_rules.md`](../finance/tax_rules.md),
+[`fifo.md`](../finance/fifo.md), and [`calculations.md`](../finance/calculations.md).
 
 ## Main rule
 
@@ -21,7 +21,7 @@ fails.
 
 No error may be handled by inventing a value, silently dropping an event, or showing a successful
 status for an incomplete result. The documented capital, dividend and other-interest ISIN exclusion flows
-below, and the capital-only developer-mode flow in [`fifo.md`](fifo.md), are explicit user decisions,
+below, and the capital-only developer-mode flow in [`fifo.md`](../finance/fifo.md), are explicit user decisions,
 not silent recovery.
 
 ## Pipeline stages
@@ -122,7 +122,7 @@ These parts are informational: the XML is the truth, and they never change a sta
   codes of the exclusion for `excluded`), `listedSales`, `listedUnits`, `blockedLossUnits` (the
   listed units whose loss the 30-day rule blocks, `F10` false) and the `sales` in ledger order with
   their date and safe source. `capitalSummary.longHeld` lists the units past the holding period.
-- `taxEstimate`: the approximate tax to pay ([`tax_rules.md`](tax_rules.md), "Approximate tax to pay").
+- `taxEstimate`: the approximate tax to pay ([`tax_rules.md`](../finance/tax_rules.md), "Approximate tax to pay").
   `yearSupported` is false for a year without rates when a form has data (then `forms` is empty);
   `forms` lists the forms with data in report order, each with `report` (the report key),
   `taxEur` (cents at four decimals, `null` when the form is not complete), `notAssessed` (the tax
@@ -456,7 +456,7 @@ contract").
 When the user chooses exclusion, the processor removes every purchase, sale, corporate action,
 and calculated capital match for every listed ISIN from report output. It preserves source evidence
 and replacement allocations needed by retained losses in the separate loss-analysis view.
-Only the same ISIN is a replacement ([`tax_rules.md`](tax_rules.md)), so excluding one ISIN
+Only the same ISIN is a replacement ([`tax_rules.md`](../finance/tax_rules.md)), so excluding one ISIN
 never changes the loss of another. An open `loss_eligibility_confirmation_required` request of a
 retained sale stays open; exclusion does not resolve it. Cancellation may add the dependent ISIN
 to the failure list, requiring a new exclusion choice. These rules also apply to classification
@@ -609,7 +609,7 @@ results remain available.
 ### Developer-mode result
 
 Developer mode can bypass only incomplete history and only after the confirmation defined
-in [`fifo.md`](fifo.md) (one confirmation of the user, three steps of the service). It is a switch of the whole run, off by default; with it on, the capital
+in [`fifo.md`](../finance/fifo.md) (one confirmation of the user, three steps of the service). It is a switch of the whole run, off by default; with it on, the capital
 failure question offers `developer_export` as a third choice (see its request type). Capital
 gains becomes `generated`, `unsafe` is `true`, `failureResolution` is `developer_export`, and the
 blocking flag on the retained `incomplete_history` diagnostic becomes `false`. The output and download
@@ -835,8 +835,8 @@ of taxed ISINs changes. A recorded answer lists the same `treatyCheck`.
 A deposit interest request (`deposit_interest_total_required`) has no `options` and `"depositCheck"`
 with `year`, `importedInterestEur` (the exact total of the imported qualifying interest, four
 decimals) and `limitEur` (`"1000.0000"`). It is asked only when that total is above 0 and at most
-the limit, and it affects only Doh-DHO: unanswered, Doh-DHO is `needs_input` and the other forms are
-not affected. It is answered with `"above_limit"` (the total with the interest of the user's other
+the limit, and it affects only Doh-DHO: unanswered, Doh-DHO is made as for yes (with the warning
+`deposit_interest_add_other_banks`) and the request, which never blocks it, stays listed. It is answered with `"above_limit"` (the total with the interest of the user's other
 Slovenian and EU banks is above EUR 1,000) or `"not_above_limit"`; a cancel is rejected with
 `answer_does_not_fit`. `above_limit` makes the Doh-DHO rows from the imported interest and adds the
 warning `deposit_interest_add_other_banks`; `not_above_limit` makes no rows and gives the form the
@@ -974,7 +974,7 @@ list; a missing column is reported first). No rows are read. The
 message gives only our own column names, never text from the file. A file of 0 bytes is still a
 `parse_error`.
 
-The rate-file reader (see [`calculations.md`](calculations.md), "Official ECB rate files") uses
+The rate-file reader (see [`calculations.md`](../finance/calculations.md), "Official ECB rate files") uses
 `invalid_header`, `field_count_mismatch`, `missing_field`, `invalid_value` and `parse_error` with
 their own keys, and adds `duplicate_rate`, `mixed_rate_years`, `duplicate_rate_year` and
 `no_rates`. A rate file is rejected whole at its first fault, so a file has one diagnostic, with
@@ -997,7 +997,7 @@ over the 100 MB limit and was not read), and `input_file_out_of_memory` with the
 errors write one error log line with the input kind, the source index and the code, and no path,
 file name or size.
 
-The reference-file loader (see [`reference_data.md`](reference_data.md), "How the app loads the
+The reference-file loader (see [`reference_data.md`](../finance/reference_data.md), "How the app loads the
 files") reports the first fault of a supplied file with one `reference_file.*` key, the file name
 (the last path part only) and the logical row when the fault is in a row (header = 1). The keys
 are `reference_file.unknown_name` and `reference_file.repeated_name` (parameter `name`; checked
@@ -1068,9 +1068,9 @@ The later stages use the codes defined by their rule documents. These include:
   an unreadable date), never blocking;
 - `invalid_reporting_year` and `incomplete_history` for historical validation;
 - the `corporate_action_*` and `unsupported_corporate_action` codes in
-  [`fifo.md`](fifo.md);
+  [`fifo.md`](../finance/fifo.md);
 - `invalid_exchange_rate`, `broker_exchange_rate_used`,
-  `unrepresentable_value`, and `arithmetic_overflow` in [`calculations.md`](calculations.md); and
+  `unrepresentable_value`, and `arithmetic_overflow` in [`calculations.md`](../finance/calculations.md); and
 - `xml_value_out_of_range` and `xml_serialization_failed` for the final XML boundary. The app does
   not validate a document against the FURS schema at run time, so it makes no
   `xml_schema_validation_failed`: each writer checks every field limit of its schema before it

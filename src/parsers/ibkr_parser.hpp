@@ -8,8 +8,9 @@
 namespace taxbroker::ibkr {
 
 /// Reads one Interactive Brokers Activity Flex Query in XML format into the broker-neutral
-/// statement (`docs/architecture.md`, "Interactive Brokers export contract"). It derives from
-/// CsvParser only for the shared file reading and size limit; the text it parses is XML.
+/// statement (`docs/developer/architecture/architecture.md`, "Interactive Brokers export
+/// contract"). It derives from CsvParser only for the shared file reading and size limit; the text
+/// it parses is XML.
 class IbkrParser final : public CsvParser {
   public:
     using CsvParser::CsvParser;

@@ -67,7 +67,10 @@ jobs:
           skipped='^(docs/.*|.*\.md)$'
           changed="$(git diff --name-only "$BASE_SHA...HEAD")"
 
-          if [[ -n "$changed" ]] && ! grep -Evq "$skipped" <<< "$changed"; then
+          # The user guide (docs/user/) is built into the Manual page, so a change of it runs them.
+          if grep -q '^docs/user/' <<< "$changed"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$changed" ]] && ! grep -Evq "$skipped" <<< "$changed"; then
               echo "Skipped: only docs or Markdown files changed."
               echo "run=false" >> "$GITHUB_OUTPUT"
           else

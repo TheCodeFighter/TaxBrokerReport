@@ -8,7 +8,7 @@ only.
   certification.
 - The legal rules are in [`tax_rules.md`](tax_rules.md), the official examples and sources there
   too. The XSD checks and the golden XML tests are described in
-  [`architecture.md`](architecture.md). None of these are recorded here.
+  [`architecture.md`](../architecture/architecture.md). None of these are recorded here.
 - Only results seen in eDavki are recorded. A synthetic test, an XSD check or a CLI run that was
   not imported is never called an eDavki check.
 
@@ -17,7 +17,7 @@ only.
 - Never submit a draft; delete it after the check.
 - No personal data: no tax number, name, address, screenshots or values from a real export.
 - The scenario files are synthetic and committed in
-  [`tests/manual/edavki/`](../tests/manual/edavki/README.md), which has the steps, the inputs, the
+  [`tests/manual/edavki/`](../../../tests/manual/edavki/README.md), which has the steps, the inputs, the
   expected rows and the expected values.
 - Every entry names the app commit that wrote the file, the schema version, the tax year, the
   workflow (`O` original, `I` self-report), the date of the check and what eDavki showed.

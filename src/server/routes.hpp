@@ -49,7 +49,8 @@ class Routes {
     /// body.
     [[nodiscard]] BodyPolicy bodyPolicy(const HttpRequest& aHeaderOnly) const;
 
-    /// Checks the request in the fixed order of `docs/architecture.md`, then routes it.
+    /// Checks the request in the fixed order of `docs/developer/architecture/architecture.md`, then
+    /// routes it.
     [[nodiscard]] HttpResponse handle(const HttpRequest& aRequest);
 
   private:

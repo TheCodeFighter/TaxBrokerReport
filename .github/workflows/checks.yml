@@ -1,7 +1,8 @@
 name: Checks
 
-# The checks that need only the development image: the two fuzz runs, the format check (pull
-# requests only) and the frontend build and checks. Called from `ci.yml` after the image job.
+# The checks that need only the development image: the two fuzz runs, the format check and the
+# document link check (pull requests only) and the frontend build and checks. Called from
+# `ci.yml` after the image job.
 
 on:
   workflow_call:
@@ -85,6 +86,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Check the links between the documents
+        run: scripts/check_doc_links.sh
+
       - name: Load development image
         uses: ./.github/actions/load-dev-image
 
@@ -120,7 +124,7 @@ jobs:
           fi
 
           watched='^(frontend/.*|scripts/frontend(_check)?\.sh|scripts/lib\.sh|docker/.*'
-          watched+='|resources/i18n/.*|\.github/workflows/(ci|checks)\.yml)$'
+          watched+='|resources/i18n/.*|docs/user/.*|\.github/workflows/(ci|checks)\.yml)$'
 
           if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
               echo "run=true" >> "$GITHUB_OUTPUT"

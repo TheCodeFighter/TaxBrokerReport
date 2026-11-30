@@ -91,8 +91,9 @@ enum class TradeSide {
     Sell,
 };
 
-/// EUR and the currencies with an official ECB reference rate since 2020 (docs/calculations.md,
-/// "Supported currencies"). Unknown stays last: the code table in currency.cpp counts on it.
+/// EUR and the currencies with an official ECB reference rate since 2020
+/// (docs/developer/finance/calculations.md, "Supported currencies"). Unknown stays last: the code
+/// table in currency.cpp counts on it.
 enum class Currency {
     EUR,
     USD,
@@ -379,7 +380,8 @@ enum class BondRedemptionKind {
 /// One step of a bond maturity. Information only: it is not a sale, never reaches Doh-KDVP and
 /// nothing downstream changes a lot or a basis because of it. A maturity can be cancelled and
 /// booked again, so the steps are not added up here; the bond list and the coupon (Doh-Obr) work
-/// do that later. Each parser documents how its rows map to the kinds (`docs/architecture.md`).
+/// do that later. Each parser documents how its rows map to the kinds
+/// (`docs/developer/architecture/architecture.md`).
 struct BondRedemptionEvent {
     EventMetadata mMetadata;
     BondRedemptionKind mKind{};

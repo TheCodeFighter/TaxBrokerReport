@@ -77,7 +77,8 @@ describe("capital screens of the manual files", () => {
     expect(await question(same, SPLIT_TITLE).count()).toBe(0);
 
     // The split row changed from 5 to 6 units: the recorded ratio belongs to the old record
-    // (docs/fifo.md, "New or changed source records invalidate it"), so the question is open again.
+    // (docs/developer/finance/fifo.md, "New or changed source records invalidate it"), so the
+    // question is open again.
     const changedPage = await openReportPage(session.context, session.server);
     const changed = edited(file2023, "XX0000000107,5,", "XX0000000107,6,");
 

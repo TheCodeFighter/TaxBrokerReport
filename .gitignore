@@ -1,4 +1,6 @@
 build/
+# The build tools of the frontend (the Manual page converter) are source, not output.
+!frontend/build/
 coverage/
 logs/
 runtime/

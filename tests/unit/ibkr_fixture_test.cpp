@@ -16,8 +16,9 @@
 #include <vector>
 
 // These tests check the synthetic IBKR fixtures in tests/test_data/ibkr against what the export
-// contract (docs/architecture.md, "Interactive Brokers export contract") fixes. They do not call
-// a parser. The expected result of each fixture is in tests/test_data/ibkr/README.md.
+// contract (docs/developer/architecture/architecture.md, "Interactive Brokers export contract")
+// fixes. They do not call a parser. The expected result of each fixture is in
+// tests/test_data/ibkr/README.md.
 
 namespace {
 using taxbroker::ExactRational;

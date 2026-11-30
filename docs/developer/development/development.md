@@ -1,8 +1,8 @@
 # Development
 
 How to build, check and debug TaxBrokerReport. The Docker setup itself is described in
-[docker/docker_doc.md](../docker/docker_doc.md); how to contribute is in
-[CONTRIBUTING.md](../CONTRIBUTING.md). Logging is described in [logging.md](logging.md).
+[docker/docker_doc.md](../../../docker/docker_doc.md); how to contribute is in
+[CONTRIBUTING.md](../../../CONTRIBUTING.md). Logging is described in [logging.md](../debugging/logging.md).
 
 ## Workflow
 
@@ -23,7 +23,7 @@ also takes files: `scripts/format.sh [--check] [--] FILE...` (paths from the rep
 The `CI` GitHub Actions workflow runs on every pull request to `main` and after changes reach
 `main`. It builds the development image once and compiles the Debug backend once. The tests,
 Valgrind and Cppcheck jobs load that build and compile nothing, so the failing category stays
-visible. The jobs and timings are described in [docker/docker_doc.md](../docker/docker_doc.md).
+visible. The jobs and timings are described in [docker/docker_doc.md](../../../docker/docker_doc.md).
 
 The workflows are split by purpose, as reusable workflows that the entry workflows call, so one
 push is still one run with one dev image and one build tree: `ci.yml` (the entry: `Dev image` and
@@ -46,6 +46,38 @@ The other called jobs are not required: `Analysis / Valgrind (<part>)`, `Native 
 build (<platform>)` and `Native / Host scripts (<os>)`. **Required issue reference** is a separate
 workflow; it requires the pull request's `Related issue` section to contain an issue reference or
 exactly `N/A`.
+
+## Build and run
+
+For now the tool is built and run in Docker on Linux. You need Docker Engine and Docker Compose.
+
+```sh
+scripts/build.sh image                # build the development image once
+scripts/report.sh --synthetic         # try it on the synthetic example data
+scripts/report.sh --command-help      # the options, the taxpayer file and every blocked case
+```
+
+For your own report, put your Trade Republic exports (CSV) and Interactive Brokers exports (Flex
+Query XML) and a taxpayer file below the ignored `runtime/` folder, then run:
+
+```sh
+scripts/report.sh --year 2025 --taxpayer runtime/taxpayer.json \
+  --trade-republic runtime/export.csv --ibkr runtime/flex_query.xml
+```
+
+Give your whole history, not only the tax year. The XML and a readable summary are written to
+`runtime/report/2025/`. Use `--self-report` for a self-report (*samoprijava*) of Doh-KDVP; the
+income forms are always originals. The command asks its questions in the terminal; `--no-input`
+asks nothing and lists the open questions instead. `--developer-export` is for developers: when a
+sale has no purchase history, it adds one more choice that writes an unsafe `Doh-KDVP_YYYY_UNSAFE.xml`
+after one confirmation (eDavki may reject it, or the tax may be wrong).
+
+`--support-report` also writes `support_YYYY.json`, a small file for a problem report: the version, the status of
+each form and every diagnostic code with its ISIN and row. It holds no amounts, names, tax numbers or
+file names; read it before you send it. The "Support" page has a "Save support report" button for the same file, and an "Advanced" section for the log level.
+
+If something fails, run the command again with `--log-level info` and send the log file (it holds
+no amounts, names or file names); see [logging.md](../debugging/logging.md).
 
 ## Build scripts
 
@@ -80,7 +112,7 @@ Trade Republic scripts, `.json` for a taxpayer file and `.xml` for `dump_ibkr_pa
 ## Frontend
 
 The browser interface is in `frontend/` (Preact 10, TypeScript, Vite; the choice and the rules
-are in the "Frontend" section of [architecture.md](architecture.md)). Everything runs in the dev
+are in the "Frontend" section of [architecture.md](../architecture/architecture.md)). Everything runs in the dev
 container, so no Node is needed on the host.
 
 ```sh
@@ -113,7 +145,7 @@ scripts/build.sh prod           # the production image builds and embeds it in i
   (`docker compose run ... -w /workspace/frontend dev`, with `-e HOME=/tmp`), run `npm audit`, and
   commit the lock file. Vite is on the 7 line and Vitest on the 4 line, the newest that work
   together and have no known advisory (checked with `npm audit`).
-- **Size budget.** Not compressed: `assets/app.js` 160 KiB, `assets/app.css` 15 KiB,
+- **Size budget.** Not compressed: `assets/app.js` 192 KiB (it holds the guide text of the Manual page), `assets/app.css` 16 KiB,
   `assets/logo.webp` 12 KB, `index.html` 4 KB. `scripts/frontend.sh check` fails above them.
 - **Logo.** `frontend/src/assets/logo.webp` is made once from `docs/assets/icon.jpg`, with
   ImageMagick in a throwaway container (ImageMagick is not part of any image):
@@ -284,7 +316,7 @@ the folder listing when it ends.
   (`resources/windows/`), the app has the bundle id `io.github.thecodefighter.taxbrokerreport` and
   the minimum macOS 11.0. The packages of a pull request or of `main` are never signed (no secrets
   in those workflows); only `release.yml` signs the Windows programs (see "Release" and
-  `docs/code_signing.md`). The README of each package tells how to open the first start.
+  `docs/developer/development/code_signing.md`). The README of each package tells how to open the first start.
 - **Release.** `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
   the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI and the `Production`
   workflow in parallel (both `workflow_call`; the coverage jobs run on pull requests only), and
@@ -309,17 +341,19 @@ the folder listing when it ends.
   one stops it. macOS stays signed ad hoc (no paid Apple membership) and Linux is not signed.
   **Trial run:** start `Release` by hand (Actions, "Run workflow", branch `main`). It builds,
   signs with the test certificate (policy `test-signing`) and checks the zip, and keeps `signed-taxbroker-windows-x86_64-<commit>` for 3 days; it
-  checks no tag and attests and drafts nothing. Do it once SignPath has approved the project. Push the first tag only once `SIGN_WINDOWS` is
-  `true`: the README texts say the programs of a release are signed.
+  checks no tag and attests and drafts nothing. SignPath Foundation turned the project down on 2026-11-30 (not enough public visibility), so
+  `SIGN_WINDOWS` stays unset, the Windows zip ships unsigned and the README texts and the user guide
+  say so. A tag does not wait for the switch. Do the trial and set `SIGN_WINDOWS` only after a new
+  application (or a paid plan) is approved, and then change those texts back.
   **Settings by hand (GitHub and SignPath):**
   1. Settings, Rules, Rulesets: "Release tags" for the tags `v*`: restrict creations, updates and
      deletions, block force pushes; bypass: the repository admin role only.
   2. Settings, Environments, `release`: required reviewer the maintainer; deployment branches and
      tags: `v*` and `main`; secret `SIGNPATH_API_TOKEN`; variables `SIGNPATH_ORGANIZATION_ID` and
      `SIGNPATH_PROJECT_SLUG`. The variable `SIGN_WINDOWS` (`true`) is a repository variable, set
-     once SignPath has approved.
+     only once SignPath has approved (not yet).
   3. Settings, General, Releases: "Enable release immutability".
-  4. SignPath: the application (repository URL, MIT licence, `docs/code_signing.md` as the
+  4. SignPath: the application (repository URL, MIT licence, `docs/developer/development/code_signing.md` as the
      code-signing policy page, MFA on GitHub and SignPath), the project, the artifact
      configuration, the signing policies `release-signing` and `test-signing`, both with manual approval, and
      the GitHub trusted build system.
@@ -344,7 +378,7 @@ the folder listing when it ends.
 - **The server stops** by itself (3 minutes without a login, 60 minutes without use, 10 seconds
   after the last browser tab closed; the last one only for a native start, not in Docker), from the
   "Quit the program" button (`POST /api/quit`), and on SIGINT, SIGTERM and SIGHUP; see R21 and R22
-  in `docs/architecture.md`.
+  in `docs/developer/architecture/architecture.md`.
 
 ## Static analysis
 
@@ -654,7 +688,7 @@ allocation hook cannot work gets a listed `Not built yet:` skip instead of a sil
 ### App window
 
 The native server opens the app in an app window of a Chromium browser (`src/server/app_window.cpp`,
-`docs/architecture.md` R6) and falls back to a tab of the default browser. The CMake option
+`docs/developer/architecture/architecture.md` R6) and falls back to a tab of the default browser. The CMake option
 `TAXBROKER_APP_WINDOW` (default `ON`) selects it; `-DTAXBROKER_APP_WINDOW=OFF` builds the server
 that opens only a tab, as `TAXBROKER_STATIC` selects a static link. Every script and CI job keeps
 the default. The unit tests use fake browsers (scripts in a temporary `PATH`, a fake `open` on
@@ -824,7 +858,7 @@ request.
 Open this repository locally in VS Code, install Microsoft's **C/C++** extension, and use the
 **Docker: debug unit tests** or **Docker: debug integration tests** profile. The build, GDB, and test
 process all run inside the existing development Docker image. See the
-[debugging guide](debugging.md) for breakpoints, stepping, and inspecting variables.
+[debugging guide](../debugging/debugging.md) for breakpoints, stepping, and inspecting variables.
 
 ## Test coverage
 
@@ -859,7 +893,7 @@ the existing warning; it does not currently block merging.
 
 Parser warnings and errors intended for the local browser UI are not extracted from log text. Each
 parse returns structured diagnostics, and the API layer can serialize them using the versioned JSON
-contract documented in [architecture.md](architecture.md). To inspect the current Trade
+contract documented in [architecture.md](../architecture/architecture.md). To inspect the current Trade
 Republic parser output and diagnostics locally, run:
 
 ```sh
