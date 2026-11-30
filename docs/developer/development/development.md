@@ -397,6 +397,25 @@ The script configures `build/cppcheck` from scratch to create the compile databa
 `scripts/cppcheck.sh --reuse-build` it uses the compile database of the existing `build/dev`
 instead, as the CI job does.
 
+## API docs
+
+`scripts/doxygen.sh` builds the API documentation of `include/` and `src/` with Doxygen inside the
+development container (settings: `docs/developer/doxygen/Doxyfile`; nothing is compiled):
+
+```sh
+scripts/doxygen.sh           # HTML in build/doxygen/html, warnings in build/doxygen/warnings.txt
+scripts/doxygen.sh --check   # also fails when a file of include/ has a warning
+```
+
+The comments are plain sentences; the first sentence is the short description. A declaration
+(function, class, struct, enum, enum value, member) is described with `///` directly above it, or
+with a trailing `///<` on the same line for an enum value or a member. A member or enum value
+gets a comment only when it says more than its name and type (a unit or scale, what none means, a
+rule). `/** */` is not used, and `//` stays for notes inside a function body. A public class,
+function or enum in `include/taxbroker/` without a comment is a warning, and the `Doxygen` job of
+`checks.yml` fails on it; a member or enum value without a comment is not. The warnings of `src/`
+are listed but do not fail the check.
+
 ## Memory checks
 
 Run every C++ executable under Valgrind inside the development container:
@@ -799,10 +818,13 @@ scripts/fuzz.sh --replay runtime/fuzz/crash-<hash>
 scripts/fuzz.sh --target ibkr        # the Interactive Brokers Flex Query XML parser
 scripts/fuzz.sh --target multipart   # the multipart reader of the local server
 scripts/fuzz.sh --target answers     # the JSON readers of the answer, delete and upload calls
+scripts/fuzz.sh --target ecb         # the ECB rate file reader
+scripts/fuzz.sh --target reference   # the payer, relief statement and broker payer files
+scripts/fuzz.sh --target taxpayer    # the taxpayer JSON of the CLI file and the profile call
 ```
 
-The two server targets take untrusted bytes from the browser. They are run by hand (the CI jobs
-fuzz the two parsers only); a crash or a sanitizer report is the finding. `multipart` also stops
+The two server targets take untrusted bytes from the browser; the last three read files the user
+supplies. They are run by hand (the CI jobs fuzz the two parsers only); a crash or a sanitizer report is the finding. `multipart` also stops
 when a part lies outside the body, a file part is over the limit or there are more than 33 parts.
 Replay a finding with the same `--target`.
 

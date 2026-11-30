@@ -1,0 +1,37 @@
+# Doxygen settings for the API documentation. Only the settings that differ from the Doxygen
+# defaults are listed. Run it with scripts/doxygen.sh from the repository root; the HTML goes to
+# build/doxygen/html.
+
+PROJECT_NAME           = "TaxBrokerReport"
+OUTPUT_DIRECTORY       = build/doxygen
+INPUT                  = include src
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.h *.cpp
+# Defaulted comparison operators have nothing to say.
+EXCLUDE_SYMBOLS        = *operator==* *operator!=*
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = .
+
+# The comments are plain sentences with `///`; the first sentence is the brief description.
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+
+# Only what the code documents; private members and local entities stay out.
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+EXTRACT_LOCAL_CLASSES  = NO
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+SOURCE_BROWSER         = NO
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
+WARN_LOGFILE           = build/doxygen/warnings.txt
