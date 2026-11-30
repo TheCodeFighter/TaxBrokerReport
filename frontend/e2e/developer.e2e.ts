@@ -34,7 +34,8 @@ describe("developer export", () => {
     await pickWord(failure, "exclude_failed_instruments");
     await sendAnswer(failure);
 
-    // Nothing is left for the form (`docs/diagnostics.md`: capital becomes `no_data`), the share
+    // Nothing is left for the form (`docs/developer/architecture/diagnostics.md`: capital becomes
+    // `no_data`), the share
     // is listed as left out, and no card has a file to save.
     expect(await cardStatus(page, "Doh-KDVP")).toBe("ni podatkov");
     expect(await excludedInvestments(page, "Doh-KDVP").getByText("Synthetic Developer Share (XX0000000131)").count()).toBe(1);

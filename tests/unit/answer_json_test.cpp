@@ -42,7 +42,7 @@ const DecisionRequest kLossRequest =
 const DecisionRequest kRatioRequest =
     requestOf(RequestType::CorporateActionRatioRequired, CorporateActionRatioQuestion{});
 
-// ---- One test per row of the table of answer forms (docs/diagnostics.md)
+// ---- One test per row of the table of answer forms (docs/developer/architecture/diagnostics.md)
 
 TEST(AnswerJsonTest, LossQuestionReadsBothAnswersAndCancel) {
     EXPECT_EQ(fit(R"("no_other_activity")", kLossRequest), AnswerValue{NoOtherActivityAnswer{}});

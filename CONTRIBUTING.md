@@ -13,8 +13,9 @@ Thank you for helping improve TaxBrokerReport. By participating, you agree to fo
 ## Development workflow
 
 Create a focused branch and keep each pull request limited to one coherent change. Follow the
-broker-neutral architecture described in [docs/architecture.md](docs/architecture.md) and the
-current priorities in [docs/plan.md](docs/plan.md).
+broker-neutral architecture described in
+[docs/developer/architecture/architecture.md](docs/developer/architecture/architecture.md) and the
+current priorities in [docs/developer/architecture/plan.md](docs/developer/architecture/plan.md).
 
 Run the relevant checks before opening a pull request:
 
@@ -28,7 +29,7 @@ scripts/cppcheck.sh
 For broader or higher-risk changes, also run `scripts/valgrind.sh`.
 
 Every script, the CI jobs, coverage and the debug dumps are described in
-[docs/development.md](docs/development.md).
+[docs/developer/development/development.md](docs/developer/development/development.md).
 
 To try the `taxbroker report` command line on the synthetic fixture, run
 `scripts/report.sh --synthetic`; it writes the Doh-KDVP XML and the summary below `runtime/report/`.
@@ -48,7 +49,8 @@ To run them natively, install libxml2 with its headers:
 The application itself does not use libxml2.
 
 Native Windows and macOS builds run in CI only (the `Native build` jobs, see
-[docs/development.md](docs/development.md)); development stays in Docker on every host.
+[docs/developer/development/development.md](docs/developer/development/development.md));
+development stays in Docker on every host.
 
 ## Test data and privacy
 

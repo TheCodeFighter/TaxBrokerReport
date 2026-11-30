@@ -17,11 +17,10 @@ Zagon
   2. Dvakrat kliknite taxbroker_server.exe. Odpre se črno okno s povezavo, nato brskalnik.
      Če se brskalnik ne odpre, povezavo iz črnega okna kopirajte vanj. Povezava deluje enkrat in
      2 minuti.
-  3. Programa izdaje sta običajno podpisana (SignPath Foundation; desni klik na .exe, Lastnosti,
-     Digitalni podpisi; opombe izdaje povedo, če izdaja ni podpisana). Ob prvem zagonu Windows lahko vseeno pokaže modro okno »Windows je zaščitil vaš
-     računalnik« (SmartScreen), če novo različico še malo ljudi zaganja. Kliknite »Več
-     informacij« in nato »Vseeno zaženi«. Datoteka iz artefaktov CI ni podpisana in ga pokaže
-     vedno. Pred tem preverite, da ste datoteko prenesli z uradne strani projekta in
+  3. Programa nista podpisana z razvijalskim certifikatom (projekt je brezplačen in plačljivega
+     certifikata še nima). Ob prvem zagonu Windows pokaže modro okno »Windows je zaščitil vaš
+     računalnik« (SmartScreen) z »Neznan založnik«. Kliknite »Več informacij« in nato »Vseeno
+     zaženi«. Pred tem preverite, da ste datoteko prenesli z uradne strani projekta in
      da se njen SHA256 ujema z datoteko SHA256SUMS (ukaz: certutil -hashfile ime.zip SHA256).
      Da je datoteko res zgradil ta projekt, preveri: gh attestation verify ime.zip
      --repo TheCodeFighter/TaxBrokerReport
@@ -67,13 +66,12 @@ Start
   2. Double click taxbroker_server.exe. A black window with a link opens, then your browser.
      If the browser does not open, copy the link from the black window into it. A link works
      once and for 2 minutes.
-  3. The programs of a release are normally signed (SignPath Foundation; right click the .exe,
-     Properties, Digital Signatures; the release notes say if a release is not signed). At the first start Windows can still show a blue window "Windows
-     protected your PC" (SmartScreen) for a new version that few people have started yet. Click
-     "More info" and then "Run anyway". A file from the CI artifacts of a commit is not signed and
-     always shows it. Before that, check that you downloaded the file from the project's own
-     page and that its SHA256 equals the one in SHA256SUMS (command:
-     certutil -hashfile name.zip SHA256). To check that this project built the file, run:
+  3. The programs are not signed with a developer certificate (the project is free and has no
+     paid certificate yet). At the first start Windows shows a blue window "Windows protected
+     your PC" (SmartScreen) with "Unknown publisher". Click "More info" and then "Run anyway".
+     Before that, check that you downloaded the file from the project's own page and that its
+     SHA256 equals the one in SHA256SUMS (command: certutil -hashfile name.zip SHA256). To check
+     that this project built the file, run:
      gh attestation verify name.zip --repo TheCodeFighter/TaxBrokerReport
 
 Stop

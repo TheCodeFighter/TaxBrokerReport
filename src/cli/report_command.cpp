@@ -101,7 +101,7 @@ Options:
   --log-level LEVEL  How much the log file holds for this run: error (the default), warn, info
                      or debug. It wins over TBR_LOG_LEVEL. The log never holds amounts, names,
                      ISINs, file names or paths. To report a problem, run again with
-                     --log-level info and send the log file (see docs/logging.md).
+                     --log-level info and send the log file (see docs/developer/debugging/logging.md).
   --out DIR          The folder for the output files. It is created if it is missing.
   -h, --help         Show this help.
 

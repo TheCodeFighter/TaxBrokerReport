@@ -11,6 +11,8 @@ name: Release
 # must be `v` plus the version of CMakeLists.txt, so the footer of the application shows exactly
 # the released version.
 #
+# Signing is OFF for now: SignPath Foundation declined the project (2026-11-30), so `SIGN_WINDOWS` is
+# not set and the Windows zip ships unsigned. The job stays for a later application or a paid plan.
 # The two Windows programs are signed by SignPath Foundation (free code signing for open source
 # projects) in the job `sign-windows`, the only job with the environment `release` (a required
 # reviewer) and the only one that reads the SignPath token. It runs between the checks and `attest`,
@@ -403,12 +405,12 @@ jobs:
           set -euo pipefail
 
           if [ "$SIGNED_WINDOWS" = true ]; then
-            signing="The Windows programs are signed by SignPath Foundation (free code signing for open source by SignPath.io). The macOS app has no developer signature: the README says what the first start shows."
+            signing="The Windows programs are signed by SignPath Foundation (free code signing for open source by SignPath.io). The macOS app has no developer signature: the install guide (docs/user/en/app_usage.md) says what the first start shows."
           else
-            signing="The Windows and macOS packages are not signed: the README says what the first start shows."
+            signing="The Windows and macOS packages are not signed: the install guide (docs/user/en/app_usage.md) says what the first start shows."
           fi
 
-          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the README (Install on Linux, Windows and macOS) for the steps. $signing"
+          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the user guide (docs/user/en/app_usage.md, section "Install and start", or docs/user/sl/uporaba_aplikacije.md) for the steps. $signing"
 
           gh release create "$GITHUB_REF_NAME" \
             --draft \

@@ -851,7 +851,7 @@ JSON. `DecisionSession` holds the answers and recalculates the run, as defined i
 `diagnostics.md`, "Structured user-decision contract". The 30-day loss rule is the first stage
 that asks a question ("Loss eligibility contract"); the exclusion choices remain later integration.
 
-Foreign-currency processing follows [`calculations.md`](calculations.md). The application result
+Foreign-currency processing follows [`calculations.md`](../finance/calculations.md). The application result
 contains one structured request for every missing official `(currency, tax date)` rate. A
 user-entered official rate is shared across brokers and instruments only for that exact pair. A
 broker rate is an event-specific fallback, requires an explicit frontend warning, and remains
@@ -934,7 +934,7 @@ diagnostics of the run. Each entry holds:
 
 A confirmed action is applied at the start of its effective date, before the trades of that day,
 not at its row: the units of every open lot of the ISIN change by the exact ratio, the total is
-rounded once to eight decimals and spread by the largest remainder ([`fifo.md`](fifo.md), "Exact
+rounded once to eight decimals and spread by the largest remainder ([`fifo.md`](../finance/fifo.md), "Exact
 lot adjustment"), and each lot keeps its purchase date, FIFO place and exact basis. Confirmed
 actions after the last trade still change the lots at 31 December. A rounding gives a
 `corporate_action_quantity_rounded` warning; the rounding of all actions of one ISIN must stay
@@ -945,7 +945,7 @@ at the action with its lots unchanged.
 An earlier-year sale uses up lots; its matches go to `mEarlierMatches`, never to `mMatches`. One
 pool exists for each ISIN, across files, brokers and accounts; broker, file and row never change
 the matching. `isPastHoldingPeriod(match)` tells whether a match uses units past the holding period
-([`tax_rules.md`](tax_rules.md), "Long-held investments"); the loss rule and the report builder
+([`tax_rules.md`](../finance/tax_rules.md), "Long-held investments"); the loss rule and the report builder
 share it.
 
 A pool stops at its first event that it cannot apply and ignores its later events. Other ISINs
@@ -985,7 +985,7 @@ FIFO applied and the session's `RunDecisions`, and changes nothing in its inputs
 answer, match again with that action confirmed. So a confirmed action is applied and the next
 action of the ISIN is asked in the same calculation, with the position after the earlier one.
 The CLI, the debug tools and the tests call `matchCapitalPools`. It asks for the ratio of a
-corporate action without a verified ratio, as [`fifo.md`](fifo.md), "Finding the split ratio",
+corporate action without a verified ratio, as [`fifo.md`](../finance/fifo.md), "Finding the split ratio",
 describes it. It never depends on the broker, except to tell whether two rows of one day come
 from one broker.
 
@@ -1079,7 +1079,7 @@ from one broker.
 
 `LossEligibilityChecker::check` (`src/processors/loss_eligibility.hpp`) takes the merged
 statement, the reporting-year ledger, the FIFO result of the same run and the session's
-`RunDecisions`. It applies the 30-day loss rule as [`tax_rules.md`](tax_rules.md), "How the app
+`RunDecisions`. It applies the 30-day loss rule as [`tax_rules.md`](../finance/tax_rules.md), "How the app
 applies the rule", describes it, and changes nothing in its inputs. ISINs whose pool stopped are
 skipped: the report builder blocks them anyway. So are bonds, derivatives, crypto and private
 funds: they never reach Doh-KDVP, and the capital report gates block them. An ISIN of unknown
@@ -1137,7 +1137,7 @@ taxpayer fields can come from a saved profile once profiles are kept between run
 can change any of them before each run. The filing type is chosen for each run (`Original` unless the user picks
 `SelfReport`) and is never saved with the profile. Only the Doh-KDVP writer uses it: eDavki
 does not import the self-report workflow for Doh-Div, Doh-DHO and Doh-Obr (draft import,
-2026-11-10, [`verification.md`](verification.md)), so those writers always write `O` with
+2026-11-10, [`verification.md`](../finance/verification.md)), so those writers always write `O` with
 `Original` and `SelfReport` `false`. The
 writer adds constants that are not data: the taxpayer type `FO`, the period dates (1 January and
 31 December of the year), the list type `PLVP`, row numbers and the workflow codes.
@@ -1146,7 +1146,7 @@ writer adds constants that are not data: the taxpayer type `FO`, the period date
 each ISIN with a sale in the selected year, in ISIN order. A list has the ISIN, the name, `IsFond` and
 its rows in ledger order. A row is a `KdvpPurchaseRow` (F1 date, F2 method `B`, or `E` for the new shares of a merger of two companies, F3 units, F4 unit
 value) or a `KdvpSaleRow` (F6 date, F7 units, F9 unit value, F10), plus F8, the stock. The rows
-are the filing rows of [`tax_rules.md`](tax_rules.md), "Doh-KDVP filing rows"; the internal FIFO
+are the filing rows of [`tax_rules.md`](../finance/tax_rules.md), "Doh-KDVP filing rows"; the internal FIFO
 matches are not part of the model. A row keeps a `StatementEventReference` to its source trade
 (an index, no file or row), so a later summary can name the sources. `UnitPrice` and `Units` keep
 their eight decimals, and rounding to the XML text is the writer's job.
@@ -1173,7 +1173,7 @@ year:
   three). A sale row is made for each sale of the year, or several rows for a sale whose loss is
   blocked in part (below), with F7 the sum of its matched units. F8 is the running total of the
   listed purchase units minus the listed sale units.
-- Matches that use units past the holding period ([`tax_rules.md`](tax_rules.md), "Long-held
+- Matches that use units past the holding period ([`tax_rules.md`](../finance/tax_rules.md), "Long-held
   investments") are tax free and are left out of F3 and F7. A sale with only such units has no
   row, and an ISIN with no listed unit has no list. The units left out are in `mLongHeld` (ISIN,
   name, sale, units) for every ISIN that is not blocked, so they stay visible beside the report.
@@ -1385,7 +1385,7 @@ not fit the form, one `xml_value_out_of_range` error per field and no XML.
   (`DocumentWorkflowName`), written in `edp:Workflow` and in `KDVP`: `O` with `Original` (as in the
   legacy output), or `I` with `SamoPrijava` for a self-report (*samoprijava*). The legacy `S` with
   `SelfReport` is wrong: eDavki expects `I` and `SamoPrijava` (maintainer's eDavki draft import,
-  2026-10-27, [`verification.md`](verification.md)).
+  2026-10-27, [`verification.md`](../finance/verification.md)).
 - **Taxpayer fields:** tax number, name (`name`), address (`address1`), city, post code
   (`postNumber`), post name, birth date and residence (`resident`) in the header; residence
   again as `IsResident`, phone as `TelephoneNumber` and email as `Email` in `KDVP`. An absent
@@ -1395,7 +1395,7 @@ not fit the form, one `xml_value_out_of_range` error per field and no XML.
 - **Numbering and order:** lists and rows in model order. `ItemID` counts from 1, the row `ID`
   from 0 in each list, as in the legacy files that eDavki accepted.
 - **Numbers:** F3, F4, F7, F8 and F9 are the exact stored values with four to eight decimals
-  ([`calculations.md`](calculations.md), "XML precision"). The largest `int64` at eight decimals
+  ([`calculations.md`](../finance/calculations.md), "XML precision"). The largest `int64` at eight decimals
   has 11 integer digits, so no stored value is too large for the form.
 - **F10:** on every sale row, `true` for `NotBlocked` and `false` for `Blocked`; purchase rows have
   none. Two sale rows of one source sale stay two rows.
@@ -1418,7 +1418,7 @@ The integration tests also read the rows of each document back and run their own
 (`tests/support/kdvp_row_fifo.hpp`, no production code), which must give the gains and `F8`
 values written as literals in each test. A valid schema check is not eDavki acceptance: the schema
 makes every F1 to F11 optional. The eDavki draft imports are recorded separately, in
-[`verification.md`](verification.md).
+[`verification.md`](../finance/verification.md).
 
 Doh-Div, Doh-DHO and Doh-Obr have one committed golden file per scenario in
 `tests/test_data/income/` (described in its `README.md`). Each is the whole document from a
@@ -1553,7 +1553,7 @@ date not in the form `YYYY-MM-DD`) is asked again without a session call.
 - A share count takes a decimal comma (the Slovenian standard) or a point: `0,52 -> 5,2` and
   `0.52 -> 5.2` are the same. One number never has both, and there is no digit grouping, so
   `1,234` is 1.234 and `1.000,5` is refused; the confirmed preview catches a mistake. This is
-  only for typed answers: broker CSV import stays strict ([`calculations.md`](calculations.md)).
+  only for typed answers: broker CSV import stays strict ([`calculations.md`](../finance/calculations.md)).
   The CLI output keeps the point new logic is implemented.
 - A request without question data cannot be answered; it stays open.
 - `--developer-export` turns developer mode on: when every listed error of the capital failure
@@ -1990,7 +1990,7 @@ guard and the session cookie. The JSON readers and writers are in `taxbroker_api
   names the cause. Where one code has several causes, the line adds a fixed word in brackets:
   `bad_multipart (content_type|body|part_header)`, `bad_taxpayer (<taxpayer key>)`, `input_fault (rate_file|reference_file <message
   key>)` and `answer_rejected (<count>: <message key> x<n>, ...)`. A step that works writes an
-  info line (`docs/logging.md`, "What the server logs").
+  info line (`docs/developer/debugging/logging.md`, "What the server logs").
 - The type of an answer comes from the request: the route looks up each `requestId` in the current
   result and reads the answer by that request's type and question data (`parseAnswerJson`). A
   shape that does not fit gives 422 with `answer_rejected.answer_does_not_fit` at that index and
@@ -2031,7 +2031,7 @@ not an object is unreadable.
 ## Official rate files
 
 `loadEcbRateFiles` (`include/taxbroker/official_rates.hpp`, `src/parsers/ecb_rate_file.cpp`) reads
-the ECB Data Portal `csvdata` files described in [`calculations.md`](calculations.md), "Official
+the ECB Data Portal `csvdata` files described in [`calculations.md`](../finance/calculations.md), "Official
 ECB rate files". Rate files are a separate input next to the broker exports, one file per calendar
 year. The result is an `OfficialRateTable` and a list of `ParseDiagnostic` errors.
 
@@ -2068,7 +2068,7 @@ that replaced a built-in year has `mReplacesBuiltIn`.
 The reference files (`include/taxbroker/reference_catalogue.hpp`) work the same way:
 `loadReferenceData` takes the `--reference-files` and returns the catalogue, the origin of each
 of the three files, or the first fault of a file as a message key with its parameters (file name,
-logical row, no value of the file). `docs/reference_data.md` describes the files.
+logical row, no value of the file). `docs/developer/finance/reference_data.md` describes the files.
 The built-in lists (payers, relief statements, broker payers) are parsed once per process and
 shared read-only: a `ReferenceCatalogue` holds each list as a `shared_ptr`, so a load parses only
 the files the user passes in and a copy of the catalogue copies no entry.

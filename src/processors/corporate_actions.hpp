@@ -65,7 +65,8 @@ class CorporateActionResolver final {
     /// The corporate actions of each ISIN with a sale in the selected year whose class may reach
     /// Doh-KDVP: applied ones with a user-ratio warning, the first one the pool stopped at (or a
     /// January split row a loss window needs) with its ratio question, and the others waiting or
-    /// with their error. The grouping and date rules are in docs/architecture.md and fifo.md.
+    /// with their error. The grouping and date rules are in
+    /// docs/developer/architecture/architecture.md and fifo.md.
     [[nodiscard]] static CorporateActionResult
     resolve(const MergedStatement& aStatement,
             const ReportingYearLedger& aLedger,

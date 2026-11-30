@@ -502,7 +502,7 @@ std::optional<std::vector<PurchaseGroup>> developerGroupsOf(const FifoIsinResult
 /// The developer list of an ISIN whose pool stopped at a sale with too few units: normal rows
 /// before that sale (purchases also list the units still open there), then every purchase and sale
 /// in full with no F10 and F8 as the running total, which may be negative. Nothing when a unit
-/// value does not fit. The row rule is in `docs/fifo.md`, "Developer mode".
+/// value does not fit. The row rule is in `docs/developer/finance/fifo.md`, "Developer mode".
 std::optional<KdvpInventoryList>
 buildDeveloperList(const std::vector<TradeInstrument>& aInstruments,
                    std::size_t aInstrumentIndex,

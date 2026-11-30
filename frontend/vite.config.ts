@@ -1,10 +1,16 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { manualPlugin } from "./build/manual_plugin";
+
+// The Manual page is built from the user guide in docs/user (see build/manual.ts).
+const docsUser = fileURLToPath(new URL("../docs/user", import.meta.url));
 
 // The server embeds exactly four files with fixed names (no hash), so the build writes
 // index.html, assets/app.js, assets/app.css and assets/logo.webp. The content policy of the
 // server allows no inline script or style, so the module-preload polyfill (inline code) is off
 // and every image is a file (assetsInlineLimit 0).
 export default defineConfig({
+  plugins: [manualPlugin(docsUser)],
   esbuild: { jsx: "automatic", jsxImportSource: "preact" },
   build: {
     outDir: "../build/frontend/dist",
@@ -26,6 +32,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "build/**/*.test.ts"],
   },
 });

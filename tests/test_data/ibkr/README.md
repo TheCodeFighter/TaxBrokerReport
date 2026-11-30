@@ -32,7 +32,7 @@ seeds.
 
 `contract_example.xml` is a **synthetic** Activity Flex Query XML file (accounts `U0000000` and
 `U0000001`, made-up names and ISINs with valid check digits, no real value). It has one row for
-each kind of row in the Interactive Brokers export contract (`docs/architecture.md`, "Interactive
+each kind of row in the Interactive Brokers export contract (`docs/developer/architecture/architecture.md`, "Interactive
 Brokers export contract"), so the parser fixtures and the parser are built from it. On every trade,
 `proceeds` = −`quantity` × `tradePrice` × `multiplier`.
 
@@ -252,7 +252,7 @@ The switch instants have no trade here. They are cases of the time converter:
 # `quantities.xml`
 
 Units are stored with 8 decimals (half away from zero). The original quantity text stays as
-evidence, with the digits that were discarded (`docs/fifo.md`, "Rounding differences and inventory
+evidence, with the digits that were discarded (`docs/developer/finance/fifo.md`, "Rounding differences and inventory
 balance"). ISIN NL0000000081, EUR.
 
 | `transactionID` | Event | Original text | Units | Discarded digits |
@@ -262,7 +262,7 @@ balance"). ISIN NL0000000081, EUR.
 | 9105 | Buy at EUR 10 | `0.1234567890123456789012345678901` (31 decimals) | 0.12345679 | not usable: more than 30 decimals |
 
 The three buys sum to 0.99999999 units, and their original texts to 1.000000002, which covers the
-sale 9104 (`docs/fifo.md`). Trade 9105 has no usable source decimal: nothing is proved from it.
+sale 9104 (`docs/developer/finance/fifo.md`). Trade 9105 has no usable source decimal: nothing is proved from it.
 
 # `file_level/`
 

@@ -4,7 +4,7 @@ Synthetic Trade Republic CSVs for checking that eDavki imports the Doh-KDVP file
 `taxbroker report` and calculates the expected values (S1 to S8), and the checks of the income
 forms (E1 to E5 and E7, at the end; E6 imports S5 to S8). No build or CTest uses them; the same cases are covered automatically
 by the unit and integration tests. The results go in
-[`docs/verification.md`](../../../docs/verification.md).
+[`docs/developer/finance/verification.md`](../../../docs/developer/finance/verification.md).
 
 All trades are in EUR, without fees. Every listed sale of S1 to S4 is a gain; the loss of S5 is
 blocked in full by a purchase within 30 days, so no CLI gate blocks any of them. S6 and S8 contain
@@ -31,7 +31,8 @@ The ISINs (`XX…`) and names are made up. Purchase value is F3 × F4, sale valu
 4. Note whether it imported (or the error text), and for each row what the form shows: the values,
    the gain, and any holding-period mark or warning.
 5. **Never submit.** Delete the draft afterwards.
-6. Record the result in `docs/verification.md` without tax number, name, address or screenshots.
+6. Record the result in `docs/developer/finance/verification.md` without tax number, name, address
+   or screenshots.
 
 ## S1: one sale uses two purchases, an earlier-year sale and unused units
 

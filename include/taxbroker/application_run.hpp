@@ -27,7 +27,8 @@ using ApplicationInputFault = std::variant<RateFileFault, ReferenceFileFault>;
 
 /// The default most files parsed at the same time: 4 on Windows, where four large files were
 /// measured about 16% faster on the pool, and 1 (one file at a time) on Linux and macOS, where
-/// the pool was slower or not faster by at least 10% in every round (docs/development.md).
+/// the pool was slower or not faster by at least 10% in every round
+/// (docs/developer/development/development.md).
 #if defined(_WIN32)
 inline constexpr std::size_t kDefaultParseWorkerLimit = 4;
 #else

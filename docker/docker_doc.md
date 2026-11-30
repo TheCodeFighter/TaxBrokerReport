@@ -6,12 +6,12 @@ We use **Docker Compose** to bridge local source-code access dynamically without
 
 ## Prerequisites
 - Docker Engine & Docker Compose
-- On Windows (WSL2) and macOS (Docker Desktop) see "Docker on Windows and macOS hosts" in [docs/development.md](../docs/development.md).
+- On Windows (WSL2) and macOS (Docker Desktop) see "Docker on Windows and macOS hosts" in [docs/developer/development/development.md](../docs/developer/development/development.md).
 
 ## Recommended IDE Setup
 For test debugging, open the repository locally in **VS Code** with Microsoft's **C/C++** extension
 and select **Docker: debug unit tests** or **Docker: debug integration tests**. The build, GDB, and
-tests run inside the existing `dev` image. See the [debugging guide](../docs/debugging.md) for
+tests run inside the existing `dev` image. See the [debugging guide](../docs/developer/debugging/debugging.md) for
 step-by-step instructions and variable inspection.
 
 The existing Dev Containers configuration can also open the editor workspace inside `dev`.
@@ -103,7 +103,7 @@ server with:
 ./scripts/run.sh
 ```
 `./scripts/run.sh --no-browser` does not open the file, so the link stays unused and can be
-redeemed by hand (see "Manual API test" in `docs/debugging.md`). With no build flag, `run.sh`
+redeemed by hand (see "Manual API test" in `docs/developer/debugging/debugging.md`). With no build flag, `run.sh`
 builds `build/dev` and the frontend (`scripts/frontend.sh build`) and embeds the frontend in the
 server. `--reuse-build-backend` keeps `build/dev` (the frontend and the server are rebuilt),
 `--reuse-build-frontend` keeps `build/frontend/dist`, `--reuse-build` keeps both and builds
@@ -115,7 +115,7 @@ The dev image has Node and npm. `scripts/frontend.sh` runs in the container: `in
 (size budget, no foreign address, no inline script; with a self-test). With no argument it runs
 all five. `--rebuild-all` runs `npm ci` first even when `node_modules` looks current; `build` also
 installs on its own when `package-lock.json` is newer than `node_modules`.
-`docs/development.md` describes the frontend.
+`docs/developer/development/development.md` describes the frontend.
 ```bash
 ./scripts/frontend.sh
 ```
@@ -124,7 +124,7 @@ installs on its own when `package-lock.json` is newer than `node_modules`.
 `scripts/build.sh e2e-image` builds the `e2e` stage of the Dockerfile once: the dev image plus the
 Alpine package `chromium` (about 1 GB more on disk; the dev image itself stays as it is, because
 every CI job loads it). `scripts/e2e.sh` then runs the tests of `frontend/e2e` in that image against
-the static `build/static/taxbroker_server` (see "Browser tests" in `docs/development.md`).
+the static `build/static/taxbroker_server` (see "Browser tests" in `docs/developer/development/development.md`).
 ```bash
 ./scripts/build.sh e2e-image
 ./scripts/e2e.sh
@@ -153,7 +153,7 @@ The `CI` workflow (`.github/workflows/ci.yml`) builds the dev image and the Debu
 run. Later jobs load them and compile nothing. The other jobs are reusable workflows, one file for
 each purpose (`tests.yml`, `analysis.yml`, `native.yml`, `checks.yml`, `coverage.yml`), called from
 `ci.yml` so that the whole CI stays one run; the check of a called job is named `<calling job> /
-<job>` (for example `Analysis / Valgrind`). The names are in `docs/development.md`.
+<job>` (for example `Analysis / Valgrind`). The names are in `docs/developer/development/development.md`.
 
 ```text
 Dev image ─┬─ Development build ─┬─ Required tests   (test.sh --reuse-build)

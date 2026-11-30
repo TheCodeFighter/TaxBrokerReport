@@ -24,7 +24,7 @@ Rules for these files:
   about the same as the official one. Use the taxpayer file `tests/test_data/cli/taxpayer.json`
   (all values made up, tax number `12345679`) or type any made-up details in the browser.
 
-The Interactive Brokers files are written from the export contract in `docs/architecture.md`
+The Interactive Brokers files are written from the export contract in `docs/developer/architecture/architecture.md`
 ("Interactive Brokers export contract"): the trade rows have the attributes of a real export, but
 the dividend, withholding tax, payment in lieu, broker interest, coupon and corporate-action rows
 (`type` values and attributes) are **not yet confirmed on a real export**, because no real export

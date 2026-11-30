@@ -61,6 +61,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts
 
 COPY frontend/ ./
+# The Manual page is built from the user guide (frontend/build/manual.ts reads ../docs/user).
+COPY docs/user/ /workspace/docs/user/
 RUN npm run build
 
 # Stage 2b: only the four built frontend files, for `docker buildx build --target frontend-dist

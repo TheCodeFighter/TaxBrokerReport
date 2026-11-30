@@ -8,16 +8,22 @@ set -euo pipefail
 # The four files the server embeds, with their size budget in bytes (not compressed).
 declare -A budget=(
     ["index.html"]=4096
-    ["assets/app.js"]=163840
-    ["assets/app.css"]=15360
+    ["assets/app.js"]=196608
+    ["assets/app.css"]=16384
     ["assets/logo.webp"]=12288
 )
 
 # The only URLs allowed in the files: XML namespace names, which are not addresses to fetch, and
-# the address of the project's repository, which is only a link on the About page that the user
-# opens (the page never fetches it).
+# the address of the project's repository and the user guide files on it, which are only links
+# (About and Manual pages) that the user opens (the page never fetches them).
 allowed_urls=(
     "https://github.com/TheCodeFighter/TaxBrokerReport"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/sl/uporaba_aplikacije.md"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/sl/izvoz_iz_borze.md"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/sl/edavki.md"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/en/app_usage.md"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/en/broker_export.md"
+    "https://github.com/TheCodeFighter/TaxBrokerReport/blob/main/docs/user/en/edavki.md"
     "http://www.w3.org/2000/svg"
     "http://www.w3.org/1999/xlink"
     "http://www.w3.org/1998/Math/MathML"

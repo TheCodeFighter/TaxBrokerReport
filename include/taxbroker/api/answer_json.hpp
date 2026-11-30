@@ -27,8 +27,9 @@ enum class CallBodyError {
 /// The error code for the frontend, e.g. `bad_request`.
 [[nodiscard]] std::string_view callBodyErrorCode(CallBodyError aError);
 
-/// Reads one answer by the type and question data of aRequest (forms in `docs/diagnostics.md`).
-/// Only the shape is checked; the session rejects bad values.
+/// Reads one answer by the type and question data of aRequest (forms in
+/// `docs/developer/architecture/diagnostics.md`). Only the shape is checked; the session rejects
+/// bad values.
 [[nodiscard]] std::variant<AnswerValue, AnswerShapeError>
 parseAnswerJson(std::string_view aAnswerJson, const DecisionRequest& aRequest);
 

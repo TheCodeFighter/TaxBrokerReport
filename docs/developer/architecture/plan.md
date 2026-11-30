@@ -219,15 +219,15 @@ accept bounded, documented rounding adjustments with a cumulative absolute impac
 per ISIN/run. Corrections are run-local overlays that rebuild affected history. Developer output
 has a separate, deterministic known-source-event export and cannot bypass other errors.
 
-Detailed, source-backed rules belong in `docs/fifo.md`, `docs/tax_rules.md`, and
-`docs/calculations.md`. Legacy behavior can be used as a tested reference, but the new
+Detailed, source-backed rules belong in `docs/developer/finance/fifo.md`, `docs/developer/finance/tax_rules.md`, and
+`docs/developer/finance/calculations.md`. Legacy behavior can be used as a tested reference, but the new
 implementation and tests must state the rules explicitly.
 
 ### Payer reference data and income-tax relief
 
 Ship payer reference data as standalone offline resources: payers, relief statements and broker
 payers, converted from the MIT-licensed `ib-edavki` project into the CSV files described in
-[`reference_data.md`](reference_data.md), with provenance. A Slovenian-company list will be added
+[`reference_data.md`](../finance/reference_data.md), with provenance. A Slovenian-company list will be added
 next to them. Every payer row has an ISIN, so one row serves every broker; the payers whose ISIN
 is not certain wait in a separate file that the app does not read. A missing entry gives an
 income row with empty payer facts and a warning, so catalogue coverage never decides whether an income is taxable.
@@ -274,7 +274,7 @@ schema and interest-type codes from official instructions. Use one result per fo
 broker or income subtype. Copy necessary official schemas into standalone resources so checks do
 not depend on the legacy tree. Track real bond-export and eDavki verification separately from
 synthetic tests when no live example exists; eDavki draft imports are recorded in
-[`verification.md`](verification.md).
+[`verification.md`](../finance/verification.md).
 
 Verify each generated report with:
 
@@ -401,7 +401,7 @@ Checked: `ParseModeEquivalenceTest` runs the same files and answers with one wor
 order, one worker in reverse order, four workers in reverse order and eight workers interleaved,
 and the result JSON (sources, diagnostics, requests, decisions, exclusions, summaries), the four
 XML files and the question text are identical; an answer given in one mode is used in the other.
-Measured with a limit of 4 (`docs/development.md`, "Performance"): the same forms in both modes;
+Measured with a limit of 4 (`docs/developer/development/development.md`, "Performance"): the same forms in both modes;
 no cost for small files or one file; four files of 50,000 rows are about 15% slower on the pool
 than one after the other, so the default is 1 on Linux and stays 1: real exports are small (the
 eight manual files parse in about 3 ms), so a faster pool would save little. The likely cause is

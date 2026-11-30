@@ -6,9 +6,9 @@ This document explains how the app matches sales to earlier purchases. It also e
 happens when the imported files do not contain enough purchase history.
 
 The selected-year rules are in [`tax_rules.md`](tax_rules.md). Event ordering and source details
-are defined in [`architecture.md`](architecture.md). Shared conversion and rounding rules are in
+are defined in [`architecture.md`](../architecture/architecture.md). Shared conversion and rounding rules are in
 [`calculations.md`](calculations.md). Application error scope and per-XML status are defined in
-[`diagnostics.md`](diagnostics.md).
+[`diagnostics.md`](../architecture/diagnostics.md).
 
 ## One FIFO pool for the same investment
 
@@ -32,7 +32,7 @@ rule allows it. A name change alone must not move shares between ISINs.
 
 ## How matching works
 
-The app processes the combined ledger in the order defined in [`architecture.md`](architecture.md).
+The app processes the combined ledger in the order defined in [`architecture.md`](../architecture/architecture.md).
 It does not finish one broker before starting another.
 
 For each ISIN:
@@ -894,10 +894,10 @@ official display transform keeps at least four decimal places and preserves up t
 
 - [Current official Doh-KDVP schema](https://edavki.durs.si/Documents/Schemas/Doh_KDVP_9.xsd)
 - [Current official Doh-KDVP display transform](https://edavki.durs.si/Documents/Transforms/Doh_KDVP_9.23-display-sl.xslt)
-- [Repository Doh-KDVP schema](../resources/xml/schemas/Doh_KDVP_9.xsd): the official file
+- [Repository Doh-KDVP schema](../../../resources/xml/schemas/Doh_KDVP_9.xsd): the official file
   as downloaded on 2026-10-23 (SHA-256 starting `c84c2208e2ad7098`), with
-  [EDP-Common-1.xsd](../resources/xml/schemas/EDP-Common-1.xsd)
-- [Older Doh-KDVP schema snapshot](../resources/xml/schemas/snapshot-2026-05-12/Doh_KDVP_9.xsd):
+  [EDP-Common-1.xsd](../../../resources/xml/schemas/EDP-Common-1.xsd)
+- [Older Doh-KDVP schema snapshot](../../../resources/xml/schemas/snapshot-2026-05-12/Doh_KDVP_9.xsd):
   the copy the legacy app used, without F2 codes `J` and `K` and `TaxDecreaseCooperative`
 
 Trade Republic describes splits by ratio and directs users to the action announcement for its

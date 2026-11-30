@@ -6,10 +6,10 @@ The user chooses one calendar year for the tax report. Only results from that ye
 report, but the app must still read older trades to calculate those results correctly.
 
 The app first combines the imported files, removes duplicates, and sorts all events as described
-in [`architecture.md`](architecture.md). Detailed FIFO and corporate-action rules belong in
+in [`architecture.md`](../architecture/architecture.md). Detailed FIFO and corporate-action rules belong in
 [`fifo.md`](fifo.md). Currency conversion, rounding, and broker-fee rules belong in
 [`calculations.md`](calculations.md). Application diagnostics and independent XML result statuses
-belong in [`diagnostics.md`](diagnostics.md).
+belong in [`diagnostics.md`](../architecture/diagnostics.md).
 
 ## Useful terms
 
@@ -331,14 +331,16 @@ all 5. Rows: purchase 10 at EUR 10 (F8 10); purchase 5 at EUR 20 (F8 15); sale 1
 
 ## Currency conversion and fees
 
-Foreign values are converted separately on the tax date that applies to them. By default, the
-frontend asks the user for the official Banka Slovenije rate in the form `1 EUR = rate in the
-foreign currency`. One official rate is requested for each required currency and date, then reused
-for all matching instruments and brokers in that report run.
+Foreign values are converted separately on the tax date that applies to them. The official rate is
+the ECB reference rate, which *Banka Slovenije* republishes as its daily rates, in the form
+`1 EUR = rate in the foreign currency`. The app has the rates of the years 2016 to 2025 built in,
+and the user can load an ECB file per year to add a year or to replace a built-in year
+([`calculations.md`](calculations.md), "Official ECB rate files"). A foreign trade without a rate
+stops the FIFO pool of its ISIN, which the user can exclude.
 
-The user may explicitly choose a broker rate after a prominent warning that it is probably not the
-official rate required by FURS. Broker rates remain event-specific and are never presented as
-official rates.
+Asking the user to type an official rate, and the optional use of a broker rate instead, are
+planned and not available yet ([`calculations.md`](calculations.md), "Asking the user for official
+rates"). A broker rate is never presented as an official rate.
 
 Broker fees are shown only as selected-year information, grouped by broker and original currency.
 They use a broker-provided conversion rate when one is available and never ask the user for an
@@ -491,14 +493,14 @@ and the CLI show all of them together as one checklist.
   gone that the whole open loss was treated as not deductible.
 - Cancel: each open sale gets a blocking `loss_eligibility_unresolved` error. When every
   other error that blocks capital gains also names its own investment, the capital exclusion
-  question lists it: exclude it, or write no Doh-KDVP ([`diagnostics.md`](diagnostics.md)).
+  question lists it: exclude it, or write no Doh-KDVP ([`diagnostics.md`](../architecture/diagnostics.md)).
 
 While a question is open, capital gains is `needs_input` and has no XML; unrelated reports
 continue. An unanswered question is never written as `true` or `false`, and developer mode cannot
 bypass it. The one exception is a caller that does not ask: the debug tools treat the open
 units as if the answer were `other_activity` (`F10` `false`, the safe side) and give one
 `loss_eligibility_unresolved` warning per ISIN. The CLI asks the question in the terminal. The question data (sale dates, transactions, units, windows, known replacements) is
-defined in [`diagnostics.md`](diagnostics.md); a changed fact, such as a purchase added in a new
+defined in [`diagnostics.md`](../architecture/diagnostics.md); a changed fact, such as a purchase added in a new
 file, is a new question.
 
 ### Doh-KDVP rows
@@ -1200,7 +1202,8 @@ question: is the total, together with the interest from your other Slovenian or 
 EUR 1,000? Yes: generate Doh-DHO from the imported interest and tell the user to add the other
 banks' interest in eDavki. No: return `no_data` with reason `below_deposit_interest_threshold`
 and say that Doh-DHO is not needed below EUR 1,000 of yearly interest. An unanswered question
-(for example `--no-input`) leaves Doh-DHO `needs_input`.
+(for example `--no-input`) makes Doh-DHO as for yes, with the same warning, and the open request never
+blocks it.
 
 The question explains: "Imported qualifying interest is EUR [amount]. Include qualifying interest
 from your other Slovenian/EU bank accounts when checking the EUR 1,000 annual limit. This imported
@@ -1608,7 +1611,7 @@ Tests based on this document must prove that:
 - an unanswered treaty question makes no claim and never blocks: the gross amount and the foreign
   tax stay as received;
 - exactly EUR 1,000 of qualifying interest does not require a return;
-- the answer "yes" to the question about other banks makes Doh-DHO from imported interest at or below EUR 1,000, "no" gives `no_data`, an unanswered question leaves `needs_input`, and a total above EUR 1,000 or equal to zero asks nothing;
+- the answer "yes" to the question about other banks makes Doh-DHO from imported interest at or below EUR 1,000, "no" gives `no_data`, an unanswered question makes Doh-DHO as for yes (with the warning), and a total above EUR 1,000 or equal to zero asks nothing;
 - the total is the exact four-decimal sum: EUR 500.0000 + EUR 500.0000 asks, EUR 500.0000 + EUR 500.0001 does not;
 - interest of 5 December 2023 (Trade Republic) is Doh-Obr and of 6 December 2023 is Doh-DHO;
 - a payment of zero or less is no row and not in the total;

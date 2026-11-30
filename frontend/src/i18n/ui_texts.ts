@@ -32,10 +32,15 @@ export const uiTexts = {
     en: "This is an unofficial community tool. It is not tax advice, and it is not affiliated with FURS or any broker. You are responsible for checking every value in the generated files and for filing your return in eDavki. This software is provided \"as is\" under the MIT License, without warranty of any kind. The developer assumes no liability for tax errors, fines or omissions.",
   },
   manualTitle: { sl: "Navodila", en: "Manual" },
-  manualLater: {
-    sl: "Navodila bodo na voljo v eni od naslednjih različic.",
-    en: "The manual comes in a later version.",
+  manualContents: { sl: "Vsebina", en: "Contents" },
+  manualMoreTitle: { sl: "Več navodil", en: "More guides" },
+  manualMoreIntro: {
+    sl: "Ti vodniki so na GitHubu, s slikami. Odprejo se v novem zavihku.",
+    en: "These guides are on GitHub, with pictures. They open in a new tab.",
   },
+  manualExportGuide: { sl: "Izvoz iz borze", en: "Broker export" },
+  manualEdavkiGuide: { sl: "Uvoz v eDavke", en: "Importing into eDavki" },
+  manualFullGuide: { sl: "Vsa navodila za uporabo", en: "The full usage guide" },
   aboutTitle: { sl: "O aplikaciji", en: "About" },
   versionLabel: { sl: "Različica {version}", en: "Version {version}" },
   aboutLicense: {

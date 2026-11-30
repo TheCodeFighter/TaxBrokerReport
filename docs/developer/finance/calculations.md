@@ -8,7 +8,7 @@ dividends, interest, and the final FURS XML files.
 
 The selected-year rules are in [`tax_rules.md`](tax_rules.md). FIFO and corporate actions are in
 [`fifo.md`](fifo.md). Application error scope and independent XML results are in
-[`diagnostics.md`](diagnostics.md).
+[`diagnostics.md`](../architecture/diagnostics.md).
 
 ## Fixed-point values
 
@@ -388,7 +388,7 @@ Any download is explicit and opt-in. The app works with no network access.
 Importing foreign trades, dividends or interest does not require a broker exchange rate. Retain the
 original payment amount, currency, tax date and provenance when that optional value is absent;
 the event then has no broker fallback. A supplied invalid broker rate is a separate sourced
-parser error under the income policy in [`architecture.md`](architecture.md). It is never
+parser error under the income policy in [`architecture.md`](../architecture/architecture.md). It is never
 silently treated as absent or replaced with a fabricated rate.
 
 A rate from a loaded ECB file for the exact currency and date is used by default, with no prompt
@@ -902,13 +902,13 @@ Tests based on this document must prove that:
 - [ZDoh-2 normalized-cost rules](https://pisrs.si/api/datoteke/integracije/355979996)
 - [Current official Doh-KDVP schema](https://edavki.durs.si/Documents/Schemas/Doh_KDVP_9.xsd)
 - [Current official Doh-KDVP display transform](https://edavki.durs.si/Documents/Transforms/Doh_KDVP_9.23-display-sl.xslt)
-- [Repository Doh-KDVP schema](../resources/xml/schemas/Doh_KDVP_9.xsd): the official file
+- [Repository Doh-KDVP schema](../../../resources/xml/schemas/Doh_KDVP_9.xsd): the official file
   as downloaded on 2026-10-23 (SHA-256 starting `c84c2208e2ad7098`), with
-  [EDP-Common-1.xsd](../resources/xml/schemas/EDP-Common-1.xsd)
-- [Older Doh-KDVP schema snapshot](../resources/xml/schemas/snapshot-2026-05-12/Doh_KDVP_9.xsd):
+  [EDP-Common-1.xsd](../../../resources/xml/schemas/EDP-Common-1.xsd)
+- [Older Doh-KDVP schema snapshot](../../../resources/xml/schemas/snapshot-2026-05-12/Doh_KDVP_9.xsd):
   the copy the legacy app used, without F2 codes `J` and `K` and `TaxDecreaseCooperative`
 - [Current official Doh-Div schema](https://edavki.durs.si/Documents/Schemas/Doh_Div_3.xsd)
-- [Repository Doh-Div schema](../resources/xml/schemas/Doh_Div_3.xsd): the official file as
+- [Repository Doh-Div schema](../../../resources/xml/schemas/Doh_Div_3.xsd): the official file as
   downloaded on 2026-11-09 (SHA-256 starting `9a78d1e56f3b964`)
-- [Doh-DHO schema](../resources/xml/schemas/Doh_DHO_4.xsd): the official file as downloaded on
+- [Doh-DHO schema](../../../resources/xml/schemas/Doh_DHO_4.xsd): the official file as downloaded on
   2026-11-10 (SHA-256 starting `bd881dc02d004be3`)

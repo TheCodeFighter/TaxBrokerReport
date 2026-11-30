@@ -9,10 +9,10 @@ Status: values checked by hand and XSD-valid. eDavki draft import accepted on 20
 `Doh-Div_2025` (tax year moved to 2024, because a 2025 return already exists), `Doh-DHO_2025` and
 `Doh-Obr_2025`, each with a tax number that passes eDavki's check. The only critical content
 errors were the expected ones: the empty payer facts of the rows without a reference row, and the
-foreign-tax evidence that is attached by hand (`docs/verification.md`). `Doh-Obr_2023_treaty`
+foreign-tax evidence that is attached by hand (`docs/developer/finance/verification.md`). `Doh-Obr_2023_treaty`
 was accepted on 2026-11-10 too (tax year moved to 2022), with its text, `true` and `Type` 4 rows.
 `Doh-Obr_2023` is not imported; its rows have the shapes that were. On 2026-11-11 the CLI output for the
-synthetic income fixture (four forms) and a taxed coupon with payer facts were imported too (`docs/verification.md`).
+synthetic income fixture (four forms) and a taxed coupon with payer facts were imported too (`docs/developer/finance/verification.md`).
 
 | File | Year, workflow in the file | Input and rates | Expected rows |
 | --- | --- | --- | --- |
@@ -28,5 +28,5 @@ compares the three files it writes with them byte for byte, so the command and t
 the same XML.
 
 After an eDavki draft import of a file, change its status to "eDavki draft import accepted on
-<date>" and record the import in `docs/verification.md`. A rejection fixes the writer and the
+<date>" and record the import in `docs/developer/finance/verification.md`. A rejection fixes the writer and the
 golden file together.

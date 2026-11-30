@@ -13,7 +13,8 @@ using taxbroker::test::expectValidForObrSchema;
 
 TEST(DohObrSchemaTest, ExampleFileIsValid) {
     // The example file holds one cash-interest row (type 4) and one bond-coupon row (type 2), with
-    // every field the form contract writes. Keep it in step with docs/tax_rules.md.
+    // every field the form contract writes. Keep it in step with
+    // docs/developer/finance/tax_rules.md.
     const std::filesystem::path path = std::filesystem::path{__FILE__}.parent_path().parent_path() /
                                        "test_data" / "obr" / "Doh-Obr_2025_example.xml";
     std::ifstream input{path, std::ios::binary};
