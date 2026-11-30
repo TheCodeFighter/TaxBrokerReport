@@ -21,11 +21,12 @@ struct TaxpayerMetadata {
     /// Eight digits. Checking the value belongs to the code that reads the user's input.
     std::string mTaxNumber;
     std::optional<std::string> mName;
-    std::optional<std::string> mAddress;
+    std::optional<std::string> mAddress; ///< Street and number (`address1` in the XML).
     std::optional<std::string> mCity;
-    std::optional<std::string> mPostCode;
+    std::optional<std::string> mPostCode; ///< Post number; checked as a post number when set.
     std::optional<std::string> mPostName;
     std::optional<Date> mBirthDate;
+    /// Whether the taxpayer is a resident (`edp:resident`); the default is true.
     bool mIsResident{true};
     std::optional<std::string> mEmail;
     std::optional<std::string> mPhoneNumber;
@@ -38,6 +39,7 @@ struct TaxpayerMetadata {
 struct ReportMetadata {
     TaxpayerMetadata mTaxpayer;
     int mReportingYear{};
+    /// Original return or self-report; the default is Original.
     FilingType mFilingType{FilingType::Original};
 
     bool operator==(const ReportMetadata&) const = default;
@@ -67,9 +69,9 @@ enum class KdvpLossRule {
 /// decimals). A purchase sold before and after a split has one row for each run of the same state.
 struct KdvpPurchaseRow {
     StatementEventReference mPurchase;
-    Date mDate;
-    KdvpPurchaseMethod mMethod{KdvpPurchaseMethod::B};
-    Units mUnits{};
+    Date mDate;                                        ///< Tax date of the purchase (F1).
+    KdvpPurchaseMethod mMethod{KdvpPurchaseMethod::B}; ///< Way of purchase (F2).
+    Units mUnits{};                                    ///< Listed units after any split (F3).
     /// In EUR.
     UnitPrice mUnitPrice{};
 
@@ -80,9 +82,10 @@ struct KdvpPurchaseRow {
 /// the same F10; their units add up to the listed units of the sale.
 struct KdvpSaleRow {
     StatementEventReference mSale;
-    Date mDate;
-    Units mUnits{};
-    UnitPrice mUnitPrice{};
+    Date mDate;             ///< Tax date of the sale (F6).
+    Units mUnits{};         ///< Listed units of this row (F7).
+    UnitPrice mUnitPrice{}; ///< Unit value of the sale (F9).
+    /// F10: whether the 30-day rule blocks the loss of these units.
     KdvpLossRule mLossRule{KdvpLossRule::NotBlocked};
 
     bool operator==(const KdvpSaleRow&) const = default;
@@ -114,7 +117,7 @@ struct KdvpInventoryList {
 
 /// The Doh-KDVP model: one list for each ISIN with a sale in the selected year, by ISIN.
 struct CapitalGainsReportKDVP {
-    std::vector<KdvpInventoryList> mLists;
+    std::vector<KdvpInventoryList> mLists; ///< One list for each ISIN with a sale in the year.
 
     bool operator==(const CapitalGainsReportKDVP&) const = default;
 };

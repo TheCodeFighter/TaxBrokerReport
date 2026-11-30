@@ -25,12 +25,10 @@ struct ReplaceResult {
 /// run did not make it.
 void removeTemporaryFiles(const std::vector<std::filesystem::path>& aPaths);
 
-/**
- * Replaces each final file with its temporary file, in order. An earlier file is first moved to
- * `<name>.old`. When a step fails, the steps already done are undone in reverse order, so the
- * files of an earlier run are as they were, and every temporary file is deleted. On success the
- * `.old` copies are deleted.
- */
+/// Replaces each final file with its temporary file, in order. An earlier file is first moved to
+/// `<name>.old`. When a step fails, the steps already done are undone in reverse order, so the
+/// files of an earlier run are as they were, and every temporary file is deleted. On success the
+/// `.old` copies are deleted.
 [[nodiscard]] ReplaceResult replaceFiles(const std::vector<FileReplacement>& aReplacements);
 
 } // namespace taxbroker

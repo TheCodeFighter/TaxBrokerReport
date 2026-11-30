@@ -1,8 +1,9 @@
-# Weekly update pull requests for the Docker base images (tag and digest) and the GitHub Actions
-# versions. The FetchContent pins in the CMake files (spdlog, csv-parser, nlohmann_json, pugixml,
-# googletest; each a URL with a SHA-256 hash) and the lcov archive in docker/Dockerfile are not
-# covered and stay manual. The vcpkg baseline (builtin-baseline in vcpkg.json) is a full commit SHA
-# that the native CI jobs clone: raise it by hand, in vcpkg.json only (the jobs read it from there).
+# Weekly update pull requests for the Docker base images (tag and digest), the GitHub Actions
+# versions and the npm packages of the frontend (package-lock.json). The FetchContent pins in the
+# CMake files (spdlog, csv-parser, nlohmann_json, pugixml, googletest; each a URL with a SHA-256
+# hash) and the lcov archive in docker/Dockerfile are not covered and stay manual. The vcpkg
+# baseline (builtin-baseline in vcpkg.json) is a full commit SHA that the native CI jobs clone:
+# raise it by hand, in vcpkg.json only (the jobs read it from there).
 version: 2
 updates:
   - package-ecosystem: docker
@@ -15,5 +16,11 @@ updates:
     directories:
       - /
       - /.github/actions/*
+    schedule:
+      interval: weekly
+
+  # Preact is built into the program; the rest of frontend/package.json is build and test tooling.
+  - package-ecosystem: npm
+    directory: /frontend
     schedule:
       interval: weekly

@@ -233,9 +233,10 @@ inline constexpr std::string_view kRowKindCash = "row_kind.cash";
 
 using MessageParamValue = std::variant<std::uint64_t, std::string>;
 
+/// One named value of a message: a whole number or a text.
 struct MessageParam {
     std::string mName;
-    MessageParamValue mValue;
+    MessageParamValue mValue; ///< A number, or a text (also for a term id).
 
     bool operator==(const MessageParam&) const = default;
 };
@@ -244,11 +245,13 @@ struct MessageParam {
 [[nodiscard]] MessageParam textParam(std::string aName, std::string aValue);
 [[nodiscard]] MessageParam termParam(std::string aName, std::string_view aTerm);
 
+/// A parameter a message takes: its name and kind.
 struct MessageParamDefinition {
     std::string_view mName;
     MessageParamKind mKind{};
 };
 
+/// A message key with its id and the parameters it takes.
 struct MessageDefinition {
     MessageKey mKey{};
     std::string_view mId; ///< "field_count_mismatch" or "<code>.<sub_code>".
@@ -263,10 +266,11 @@ struct DiagnosticMessage {
     std::string mEnglish;
 };
 
+/// One row of the message table: a key with its English and Slovenian text.
 struct MessageTableRow {
-    std::string mKey;
-    std::string mEnglish;
-    std::string mSlovenian;
+    std::string mKey;       ///< Message id, the `key` column.
+    std::string mEnglish;   ///< English text, the `en` column.
+    std::string mSlovenian; ///< Slovenian text, the `sl` column.
 };
 
 /// Every message key with its parameters, in MessageKey order.

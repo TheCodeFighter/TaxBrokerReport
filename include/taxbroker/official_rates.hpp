@@ -39,7 +39,7 @@ struct UsedOfficialRate {
 
 /// A rate file that was loaded.
 struct OfficialRateFile {
-    SourceFilename mSourceFile;
+    SourceFilename mSourceFile; ///< The file name only, never the path.
     int mYear{};
     Date mFirstDate{}; ///< The earliest observation date of any currency in the file.
     Date mLastDate{};  ///< The latest observation date of any currency in the file.

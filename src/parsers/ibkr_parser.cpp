@@ -1046,11 +1046,11 @@ class FlexReader {
         mEntityCode = textOf(aStatement.child("AccountInformation"), "ibEntity");
         ++mStatements;
 
-        // The entity code is a payer code of the broker list, not an account number.
+        // The attribute is the sender's text, so the log only says whether it is there.
         LOG_INFO("Interactive Brokers XML source {}: statement {}, entity {}",
                  mSourceIndex,
                  mStatements,
-                 mEntityCode.empty() ? "not named" : mEntityCode);
+                 mEntityCode.empty() ? "not named" : "named");
 
         for (const pugi::xml_node section : aStatement.children())
         {

@@ -1,8 +1,8 @@
 name: Checks
 
 # The checks that need only the development image: the two fuzz runs, the format check and the
-# document link check (pull requests only) and the frontend build and checks. Called from
-# `ci.yml` after the image job.
+# document link check (pull requests only), the Doxygen check and the frontend build and checks.
+# Called from `ci.yml` after the image job.
 
 on:
   workflow_call:
@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Load development image
         uses: ./.github/actions/load-dev-image
@@ -54,6 +56,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Load development image
         uses: ./.github/actions/load-dev-image
@@ -85,6 +89,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Check the links between the documents
         run: scripts/check_doc_links.sh
@@ -94,6 +100,51 @@ jobs:
 
       - name: Validate code formatting
         run: scripts/format.sh --check
+
+  # The API docs of include/ and src/ (scripts/doxygen.sh): fails when a file of include/ has a
+  # Doxygen warning. Nothing is compiled. A pull request runs the step only when a header, a source
+  # file, the Doxygen settings or the script change; a push to main always runs it. The job always
+  # runs and reports success when the step is skipped, so a rule can require it.
+  doxygen:
+    # Keep this name stable: the main-branch protection rule should require this check.
+    name: Doxygen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for related changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+
+          watched='^((include|src)/.*|docs/developer/doxygen/.*|scripts/(doxygen|lib)\.sh|docker/.*'
+          watched+='|\.github/workflows/(ci|checks)\.yml)$'
+
+          if git diff --name-only "$BASE_SHA...HEAD" | grep -Eq "$watched"; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "Skipped: no change that the API docs depend on."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Load development image
+        if: steps.changes.outputs.run == 'true'
+        uses: ./.github/actions/load-dev-image
+
+      - name: Build the API docs and check the warnings of include/
+        if: steps.changes.outputs.run == 'true'
+        run: scripts/doxygen.sh --check
 
   # The frontend (frontend/) is built and checked in the dev image: npm ci (no install scripts),
   # type check, tests, build and the size and content check. A pull request runs the steps only
@@ -112,6 +163,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check for related changes
         id: changes

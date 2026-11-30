@@ -36,13 +36,11 @@ struct TradeConversionResult {
     }
 };
 
-/**
- * Converts the unit price of every foreign trade dated up to the end of the reporting year to EUR,
- * at the official rate of the trade's own tax date, rounded once to eight decimals. Trades of an
- * ISIN that is left out, trades after the year and trades in EUR or in an unknown currency are not
- * changed. A trade without a rate or whose price cannot be converted stays foreign, so the FIFO
- * pool of its ISIN stops there; the reason is in mRates (no rate) or mDiagnostics (price).
- */
+/// Converts the unit price of every foreign trade dated up to the end of the reporting year to EUR,
+/// at the official rate of the trade's own tax date, rounded once to eight decimals. Trades of an
+/// ISIN that is left out, trades after the year and trades in EUR or in an unknown currency are not
+/// changed. A trade without a rate or whose price cannot be converted stays foreign, so the FIFO
+/// pool of its ISIN stops there; the reason is in mRates (no rate) or mDiagnostics (price).
 [[nodiscard]] TradeConversionResult convertCapitalTrades(const MergedStatement& aStatement,
                                                          const ReportingYearLedger& aLedger,
                                                          const OfficialRateTable& aTable);

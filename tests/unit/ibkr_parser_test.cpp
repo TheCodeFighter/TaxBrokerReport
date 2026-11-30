@@ -1,6 +1,7 @@
 #include "parsers/ibkr_parser.hpp"
 
 #include "../support/large_allocation_hook.hpp"
+#include "../support/log_capture.hpp"
 #include "processors/statement_merger.hpp"
 #include "taxbroker/diagnostic_messages.hpp"
 #include "taxbroker/types.hpp"
@@ -41,6 +42,7 @@ using taxbroker::IncomePaymentKind;
 using taxbroker::IncomePaymentRow;
 using taxbroker::InterestTransaction;
 using taxbroker::LeftOutReason;
+using taxbroker::LogCapture;
 using taxbroker::MessageKey;
 using taxbroker::ParseDiagnostic;
 using taxbroker::ParsedRowKind;
@@ -3034,4 +3036,22 @@ TEST(IbkrParserPayerCountryTest, ARowWithoutTheAttributeHasNoCountry) {
     ASSERT_NE(dividend, nullptr);
 
     EXPECT_FALSE(dividend->mPayerCountry.has_value());
+}
+
+TEST(IbkrParserLogTest, TheLogNeverHoldsTheEntityAttributeOfTheFile) {
+    // The attribute is free text of the file: a private literal must not reach the log.
+    const std::string xml = "<FlexQueryResponse queryName=\"synthetic\" type=\"AF\">\n"
+                            "  <FlexStatements count=\"1\">\n"
+                            "    <FlexStatement accountId=\"U0000000\">\n"
+                            "      <AccountInformation accountId=\"U0000000\" "
+                            "ibEntity=\"Private Entity Literal\"/>\n"
+                            "    </FlexStatement>\n"
+                            "  </FlexStatements>\n"
+                            "</FlexQueryResponse>\n";
+    LogCapture log;
+
+    (void)parseText(xml);
+
+    EXPECT_EQ(log.count("Interactive Brokers XML source 0: statement 1, entity named"), 1U);
+    EXPECT_EQ(log.count("Private Entity Literal"), 0U);
 }

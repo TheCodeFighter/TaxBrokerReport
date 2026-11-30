@@ -38,20 +38,23 @@ enum class Broker {
     return "an unknown broker";
 }
 
-// Broker-reported tax date; never derive it from the normalized timestamp.
 using DayDuration = std::chrono::duration<std::int64_t, std::ratio<86400>>;
+
+/// Broker-reported tax date; never derive it from the normalized timestamp.
 using Date = std::chrono::time_point<std::chrono::system_clock, DayDuration>;
 
-// UTC-normalized source instant; finer source precision is truncated.
+/// UTC-normalized source instant; finer source precision is truncated.
 using SourceTimestamp = std::chrono::sys_time<std::chrono::milliseconds>;
 
+/// A source file name without any directory; the path of a file is never kept.
 class SourceFilename {
   public:
     SourceFilename() = default;
 
-    /// The last part of the path, or nothing when it is empty, `.` or `..` (for example for a
-    /// path that ends in a separator). On Windows, a drive in front of the name (`C:name.csv`) is
-    /// dropped too; elsewhere such a name is a legal file name and is kept.
+    /// The last part of the path, or nothing when it is empty, a single dot or two dots (for
+    /// example for a path that ends in a separator). On Windows, a drive letter in front of the
+    /// name (like C: before name.csv) is dropped too; elsewhere such a name is a legal file name
+    /// and is kept.
     [[nodiscard]] static std::optional<SourceFilename> tryFromPath(std::string_view aPath) {
         const auto separator = aPath.find_last_of("/\\");
         auto basename = aPath.substr(separator == std::string_view::npos ? 0 : separator + 1);
@@ -84,6 +87,7 @@ class SourceFilename {
         return std::move(*filename);
     }
 
+    /// The file name as text.
     [[nodiscard]] const std::string& value() const noexcept {
         return mValue;
     }
@@ -96,19 +100,21 @@ class SourceFilename {
     std::string mValue;
 };
 
-// Scoped to one complete input request; source index follows request order, not completion order.
+/// Scoped to one complete input request; source index follows request order, not completion order.
 struct StableInputSequence {
     std::size_t mSourceIndex{};
     std::size_t mEventIndex{};
 
+    /// Orders by source index, then by event index.
     auto operator<=>(const StableInputSequence&) const = default;
 };
 
+/// Where an event came from: the broker, the file, the row and the position in the request.
 struct SourceReference {
     Broker mBroker{Broker::Unknown};
     SourceFilename mFilename;
-    // One-based logical record (CSV headers count as row 1) or, for an XML file, the line of the
-    // element's start tag.
+    /// One-based logical record (CSV headers count as row 1) or, for an XML file, the line of the
+    /// element's start tag.
     std::size_t mSourceRow{};
     std::optional<std::string> mTransactionId;
     StableInputSequence mInputSequence;
@@ -116,7 +122,9 @@ struct SourceReference {
     bool operator==(const SourceReference&) const = default;
 };
 
+/// Orders source references by input sequence, file name, row, broker and transaction ID.
 struct StableSourceOrder {
+    /// Returns true when the left source comes before the right one.
     [[nodiscard]] bool operator()(const SourceReference& aLeft,
                                   const SourceReference& aRight) const {
         if (aLeft.mInputSequence != aRight.mInputSequence)
@@ -139,12 +147,14 @@ struct StableSourceOrder {
     }
 };
 
+/// The tax date, the times and the source rows that every event carries.
 struct EventMetadata {
     Date mTaxDate{};
+    /// UTC time from the source; none when the source gives no time.
     std::optional<SourceTimestamp> mSourceTimestamp;
     /// Explicit ordering fallback; absent uses mSourceTimestamp. This is not broker time evidence.
     std::optional<SourceTimestamp> mOrderingTimestamp;
-    std::vector<SourceReference> mSources;
+    std::vector<SourceReference> mSources; ///< The source rows; `primarySource` throws if empty.
 
     bool operator==(const EventMetadata&) const = default;
 };
@@ -159,10 +169,10 @@ struct EventMetadata {
                              StableSourceOrder{});
 }
 
-// Filename, row, and sequence do not identify a transaction across overlapping exports.
+/// Filename, row, and sequence do not identify a transaction across overlapping exports.
 struct TransactionIdentity {
     Broker mBroker{Broker::Unknown};
-    std::string mTransactionId;
+    std::string mTransactionId; ///< The broker's transaction ID; not empty.
 
     bool operator==(const TransactionIdentity&) const = default;
 };
@@ -199,16 +209,18 @@ transactionIdentity(const EventMetadata& aMetadata) {
     return allSourcesMatch ? identity : std::nullopt;
 }
 
-// Matching identity makes events duplicate candidates. Their kind, timing, instrument, and payload
-// must also match; source location and sequence are excluded from semantic equality.
+/// Matching identity makes events duplicate candidates. Their kind, timing, instrument, and payload
+/// must also match; source location and sequence are excluded from semantic equality.
 [[nodiscard]] inline bool sameTransactionIdentity(const EventMetadata& aLeft,
                                                   const EventMetadata& aRight) {
     const auto leftIdentity = transactionIdentity(aLeft);
     return leftIdentity && leftIdentity == transactionIdentity(aRight);
 }
 
-// On the same tax date, available ordering times precede missing times; input sequence breaks ties.
+/// On the same tax date, available ordering times precede missing times; the input sequence
+/// breaks ties.
 struct ChronologicalEventOrder {
+    /// Returns true when the left event comes before the right one.
     [[nodiscard]] bool operator()(const EventMetadata& aLeft, const EventMetadata& aRight) const {
         if (aLeft.mTaxDate != aRight.mTaxDate)
         {

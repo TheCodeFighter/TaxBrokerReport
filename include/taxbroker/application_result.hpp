@@ -78,11 +78,13 @@ struct ApplicationSource {
     bool operator==(const ApplicationSource&) const = default;
 };
 
+/// One finding of a run, as the result lists it: code, message, affected reports and safe sources.
 struct ApplicationDiagnostic {
     /// `diagnostic-0001` and so on, assigned after the final sort.
     std::string mId;
     DiagnosticSeverity mSeverity{DiagnosticSeverity::Error};
     PipelineStage mStage{PipelineStage::Parsing};
+    /// The code of the problem; the stage decides which enum it is from.
     ApplicationDiagnosticCode mCode{DiagnosticCode::ParseError};
     /// English sentence for logs, the CLI and developer tools; the frontend uses the key.
     std::string mMessage;
@@ -92,6 +94,7 @@ struct ApplicationDiagnostic {
     std::vector<ReportType> mAffectedReports;
     /// True for an error that affects at least one report. Resolutions come with later issues.
     bool mBlocking{};
+    /// Where the problem is; safe locations only, no paths or raw rows.
     std::vector<ApplicationSource> mSources;
     std::optional<Date> mTaxDate;
     std::optional<std::string> mField;
@@ -135,6 +138,7 @@ struct FailedBroker {
 /// failed.
 struct FailureResolutionQuestion {
     std::vector<FailedInvestment> mInvestments;
+    /// Every broker whose cash interest failed; only for Doh-Obr.
     std::vector<FailedBroker> mBrokers;
     /// The developer export is a third choice: developer mode is on and every listed investment
     /// has only incomplete history. Only Doh-KDVP offers it.
@@ -146,7 +150,7 @@ struct FailureResolutionQuestion {
 /// A purchase that the 30-day loss rule counts against a sale, with the units used for it.
 struct KnownReplacement {
     Date mDate;
-    Units mUnits{};
+    Units mUnits{}; ///< Units of the purchase that the rule counts against the sale.
 
     bool operator==(const KnownReplacement&) const = default;
 };
@@ -156,11 +160,11 @@ struct LossSaleFacts {
     Date mSaleDate;
     std::optional<TransactionIdentity> mSaleTransaction; ///< Broker and transaction ID of the sale.
     Units mSaleUnits{};
-    Units mLossUnits{};
-    Date mWindowStart;
-    Date mWindowEnd;
+    Units mLossUnits{}; ///< The units of the sale that were sold at a loss.
+    Date mWindowStart;  ///< First day of the 30-day window around the sale.
+    Date mWindowEnd;    ///< Last day of the 30-day window around the sale.
     std::vector<KnownReplacement> mKnownReplacements;
-    Units mKnownIneligibleUnits{};
+    Units mKnownIneligibleUnits{}; ///< Loss units that the known replacements already block.
     /// mLossUnits - mKnownIneligibleUnits, always more than 0.
     Units mOpenUnits{};
     /// The ISIN and name the sale is listed under when they differ from the question's: the sale
@@ -175,6 +179,7 @@ struct LossSaleFacts {
 struct LossEligibilityQuestion {
     Isin mIsin;
     std::string mName;
+    /// Every sale of the year whose loss the files cannot decide.
     std::vector<LossSaleFacts> mSales;
 
     bool operator==(const LossEligibilityQuestion&) const = default;
@@ -371,7 +376,7 @@ struct IncomeClassificationQuestion {
     std::optional<Isin> mIsin;
     /// The class label of each row as the file gave it, sorted without repeats.
     std::vector<std::string> mClassLabels;
-    Money mGrossAmount{};
+    Money mGrossAmount{};                  ///< The gross amount in mCurrency.
     Currency mCurrency{Currency::Unknown}; ///< Always set by the creator.
 
     bool operator==(const IncomeClassificationQuestion&) const = default;
@@ -392,7 +397,7 @@ struct QuantityCorrectionQuestion {
     std::string mName;
     Date mSaleDate;
     std::optional<TransactionIdentity> mSaleTransaction; ///< Broker and transaction ID of the sale.
-    Units mOriginalUnits{};
+    Units mOriginalUnits{}; ///< The units of the sale as the file gives them.
     /// The units the earlier purchases left, always above 0 and below mOriginalUnits: the
     /// proposed quantity.
     Units mOpenUnits{};
@@ -545,6 +550,7 @@ struct DecisionQuestion {
 /// classification question, so the order in which a stage lists them never changes the question.
 [[nodiscard]] QuestionData normalizedData(QuestionData aData);
 
+/// The answer to a failure-resolution question: what to do with the failed investments.
 struct FailureResolutionAnswer {
     FailureResolution mChoice{};
 
@@ -578,10 +584,11 @@ struct OtherActivityAnswer {
 /// position after the action that the user saw in the preview and confirmed. The session keeps the
 /// reduced numbers. For a question with mAskSameEvent it also says that the rows are one event.
 struct SplitRatioAnswer {
-    std::int64_t mNewShares{};
+    std::int64_t mNewShares{}; ///< New shares per `mOldShares` old shares.
     std::int64_t mOldShares{};
     /// From the announcement; it must be in one of the question's mDateRanges.
     Date mEffectiveDate;
+    /// The units after the action that the user saw in the preview and confirmed.
     Units mConfirmedUnits{};
 
     bool operator==(const SplitRatioAnswer&) const = default;
@@ -596,6 +603,7 @@ struct SeparateEventsAnswer {
 /// the action it belongs to (1, 2, and so on). The numbers run from 1 without gaps, and the rows
 /// of one action are at most kSameActionWindowDays apart. The session accepts nothing else.
 struct CorporateActionGroupingAnswer {
+    /// For each row of the question, the number of its action.
     std::vector<std::size_t> mActionOfRow;
 
     bool operator==(const CorporateActionGroupingAnswer&) const = default;
@@ -607,8 +615,8 @@ struct CorporateActionGroupingAnswer {
 /// not used (the session clears them to 0 and the default date), and the change is a merger of
 /// two companies.
 struct IsinChangeAnswer {
-    bool mSameIssuer{};
-    std::int64_t mNewShares{};
+    bool mSameIssuer{}; ///< True when the new ISIN is the same issuer and the same kind of share.
+    std::int64_t mNewShares{}; ///< New shares per `mOldShares` old shares.
     std::int64_t mOldShares{};
     Date mEffectiveDate; ///< Between mEarliestDate and mLatestDate of the question.
 
@@ -626,6 +634,7 @@ enum class StockMergerTreatment {
 /// date; the market value is not used (the session clears it to 0).
 struct StockMergerAnswer {
     StockMergerTreatment mTreatment{}; ///< Always set by the creator.
+    /// Market value of all new units in the question's currency; used only when taxable.
     Money mMarketValue{};
     Date mEffectiveDate; ///< Between mEarliestDate and mLatestDate of the question.
 
@@ -654,6 +663,7 @@ struct QuantityCorrectionAnswer {
 /// The answer to a payer choice question: the position of the picked row in the question's
 /// options, or no position for a skip.
 struct PayerChoiceAnswer {
+    /// Position of the picked row in the question's options; none for a skip.
     std::optional<std::size_t> mPickedOption;
 
     bool operator==(const PayerChoiceAnswer&) const = default;
@@ -662,7 +672,7 @@ struct PayerChoiceAnswer {
 /// The answer to a payer country question: the country (2 uppercase letters, an ISO 3166-1 code;
 /// a candidate or any other), or none for a skip.
 struct PayerCountryAnswer {
-    std::optional<std::string> mCountry;
+    std::optional<std::string> mCountry; ///< The country; none for a skip.
 
     bool operator==(const PayerCountryAnswer&) const = default;
 };
@@ -693,7 +703,7 @@ struct BondTypeAnswer {
 /// The answer to a treaty claim question: the treaty text of the claim, or none for no claim. The
 /// text passes isValidTreatyStatement; the session keeps it trimmed.
 struct TreatyClaimAnswer {
-    std::optional<std::string> mStatement;
+    std::optional<std::string> mStatement; ///< The treaty text of the claim; none for no claim.
 
     bool operator==(const TreatyClaimAnswer&) const = default;
 };
@@ -732,6 +742,7 @@ using AnswerValue = std::variant<FailureResolutionAnswer,
 /// What a stage hands over about an open question to the user.
 struct RequestInput {
     DecisionQuestion mQuestion;
+    /// Positions in `ApplicationResultInput::mProcessingDiagnostics` that it relates to.
     std::vector<std::size_t> mProcessingDiagnostics;
 };
 
@@ -752,6 +763,7 @@ struct RequestBroker {
     std::vector<std::string> mDiagnosticIds;
 };
 
+/// An open question of the result: its ID, type, affected reports, sources and question data.
 struct DecisionRequest {
     /// `request-0001` and so on, assigned after the final sort.
     std::string mId;
@@ -761,6 +773,7 @@ struct DecisionRequest {
     std::vector<ApplicationSource> mSources;
     std::optional<Date> mTaxDate;
     std::optional<Isin> mIsin;
+    /// The failed investments of a failure-resolution question; empty otherwise.
     std::vector<RequestInvestment> mInvestments;
     /// The failed brokers of a Doh-Obr failure question; empty for every other question.
     std::vector<RequestBroker> mBrokers;
@@ -778,7 +791,7 @@ struct RecordedDecision {
     /// The normalized question data.
     QuestionData mData;
     AnswerValue mAnswer;
-    bool mFromEarlierRun{};
+    bool mFromEarlierRun{}; ///< True when the answer was given in an earlier run and carried over.
     /// A stage of this calculation asked this question.
     bool mUsed{};
 };
@@ -805,7 +818,7 @@ enum class ExcludedReason {
 /// order: a cancelled maturity brings units back.
 struct BondExclusionFacts {
     Units mBoughtUnits{};
-    Units mSoldUnits{};
+    Units mSoldUnits{};                ///< The units sold in the year.
     Units mMaturedUnits{};             ///< Units out minus units back.
     std::optional<Date> mMaturityDate; ///< The date of the first maturity row.
 
@@ -826,6 +839,7 @@ struct ExcludedItem {
     /// The diagnostics that explain the exclusion, in diagnostic order.
     std::vector<std::string> mDiagnosticIds;
 
+    /// True when a tax rule leaves the item out, false when the user did.
     [[nodiscard]] bool isTaxRule() const {
         return mReason != ExcludedReason::UserChoice;
     }
@@ -834,8 +848,10 @@ struct ExcludedItem {
 /// An excluded item as a stage hands it over: the sources are source references and the
 /// diagnostics are positions in ApplicationResultInput::mProcessingDiagnostics.
 struct ExcludedItemInput {
+    /// The item; its sources and diagnostics are filled in when the result is built.
     ExcludedItem mItem;
     std::vector<SourceReference> mSources;
+    /// Positions of the diagnostics that explain the exclusion.
     std::vector<std::size_t> mProcessingDiagnostics;
 };
 
@@ -874,7 +890,7 @@ struct LongHeldSale {
     Isin mIsin;
     std::string mName;
     Date mSaleDate;
-    Units mUnits{};
+    Units mUnits{}; ///< The units of the sale that are past the holding period.
 
     bool operator==(const LongHeldSale&) const = default;
 };
@@ -905,8 +921,9 @@ struct IncomeRowFacts {
     std::optional<Date> mDate; ///< None for a Doh-DHO row, which sums several payments.
     Money mGross{};            ///< EUR.
     Money mForeignTax{};       ///< EUR; 0 is no tax paid.
-    bool mTaxBlankInExport{};
+    bool mTaxBlankInExport{};  ///< True when the export had no tax, so `mForeignTax` is 0.
     std::optional<std::string> mPayerName;
+    /// Residence country of the payer, 2 uppercase letters, when known.
     std::optional<std::string> mPayerCountry;
     std::optional<CatalogueSource> mPayerRow;
     TreatyClaimKind mTreaty{TreatyClaimKind::None};
@@ -919,8 +936,8 @@ struct IncomeRowFacts {
 
 /// The rows of one income form and their totals in EUR. Informational: the XML is the truth.
 struct IncomeSummary {
-    Money mGross{};
-    Money mForeignTax{};
+    Money mGross{};      ///< The gross total in EUR.
+    Money mForeignTax{}; ///< The foreign tax total in EUR.
     std::vector<IncomeRowFacts> mRows;
 
     bool operator==(const IncomeSummary&) const = default;
@@ -928,8 +945,8 @@ struct IncomeSummary {
 
 /// The imported qualifying bank-deposit interest of the year against the allowance.
 struct DepositInterestSummary {
-    Money mImportedQualifying{};
-    Money mAllowance{kDepositInterestAllowance};
+    Money mImportedQualifying{};                 ///< The imported qualifying interest in EUR.
+    Money mAllowance{kDepositInterestAllowance}; ///< The allowance in EUR.
     /// The form holds only the imported interest: the user adds the other banks' interest.
     bool mAddOtherBanks{};
 
@@ -958,7 +975,7 @@ struct BrokerFees {
 /// The informational fee summary of the selected year. It never changes a form value.
 struct FeeSummary {
     std::vector<BrokerFees> mBrokers;
-    std::optional<Money> mEurTotal;
+    std::optional<Money> mEurTotal; ///< The EUR sum of all brokers.
 
     bool operator==(const FeeSummary&) const = default;
 };
@@ -1019,7 +1036,7 @@ struct AppliedCorrection {
     Isin mIsin;
     Date mSaleDate;
     ApplicationSource mSaleSource;
-    Units mOriginalUnits{};
+    Units mOriginalUnits{}; ///< The units of the sale in the file.
     Units mCorrectedUnits{};
     CorrectionKind mKind{}; ///< Always set by the creator.
     ExactRational mImpact;  ///< EUR value of the removed units, above 0.
@@ -1029,7 +1046,7 @@ struct AppliedCorrection {
 /// corporate-action rounding), always below EUR 0.01.
 struct ReconciliationImpact {
     Isin mIsin;
-    ExactRational mImpact;
+    ExactRational mImpact; ///< The cumulative absolute EUR impact.
 };
 
 /// A reference file of the run and where it came from.
@@ -1043,10 +1060,10 @@ struct ReferenceFileSource {
 
 /// An ECB rate file of the run and where it came from.
 struct RateFileSource {
-    std::string mFile;
+    std::string mFile; ///< The file name, without a path.
     int mYear{};
     OfficialRateOrigin mOrigin{};
-    bool mReplacesBuiltIn{};
+    bool mReplacesBuiltIn{}; ///< True when it replaces the built-in rates of its year.
 
     bool operator==(const RateFileSource&) const = default;
 };
@@ -1067,7 +1084,7 @@ struct CapitalInvestmentInput {
     bool mListed{};
     std::size_t mListedSales{};
     Units mListedUnits{};
-    Units mBlockedLossUnits{};
+    Units mBlockedLossUnits{}; ///< The listed units whose loss the 30-day rule blocks.
     std::vector<std::pair<Date, SourceReference>> mSales;
 };
 
@@ -1076,10 +1093,10 @@ struct AppliedCorrectionInput {
     Isin mIsin;
     Date mSaleDate;
     SourceReference mSaleSource;
-    Units mOriginalUnits{};
+    Units mOriginalUnits{}; ///< The units of the sale in the file.
     Units mCorrectedUnits{};
     CorrectionKind mKind{};
-    ExactRational mImpact;
+    ExactRational mImpact; ///< EUR value of the removed units, above 0.
 };
 
 /// What the report stage produced for one form, before the status is derived.
@@ -1102,6 +1119,7 @@ struct ReportInput {
     std::optional<IncomeSummary> mIncome;
 };
 
+/// The outcome of one report: status, linked diagnostics and requests, XML and what was left out.
 struct ReportResult {
     ReportStatus mStatus{ReportStatus::NoData};
     std::vector<std::string> mDiagnosticIds;
@@ -1137,7 +1155,7 @@ struct ApplicationResult {
     std::uint64_t mRunRevision{};
     std::vector<ApplicationDiagnostic> mDiagnostics;
     std::vector<DecisionRequest> mRequests;
-    std::array<ReportResult, 4> mReports;
+    std::array<ReportResult, 4> mReports;     ///< The reports, indexed by `ReportType`.
     std::vector<RecordedDecision> mDecisions; ///< Builder leaves mDecisions empty.
     std::vector<ExcludedItem> mExcludedItems; ///< Sorted by ISIN.
     /// The ISINs with a sale in the selected year, by ISIN.
@@ -1160,11 +1178,13 @@ struct ApplicationResult {
     std::vector<ReconciliationImpact> mReconciliation;
     ApplicationDataSources mDataSources;
 
+    /// The result of one report.
     [[nodiscard]] const ReportResult& report(ReportType aType) const {
         return mReports[static_cast<std::size_t>(aType)];
     }
 };
 
+/// What the stages hand to `ApplicationResultBuilder` to build the result.
 struct ApplicationResultInput {
     /// Selects the form of Trade Republic interest: before 6 December 2023 it is Doh-Obr income.
     int mReportingYear{};
@@ -1186,17 +1206,18 @@ struct ApplicationResultInput {
     std::vector<LongHeldSale> mLongHeld;
     std::vector<UsedOfficialRate> mUsedRates;
     std::optional<DepositInterestSummary> mDepositInterest;
-    FeeSummary mFees;
-    BenefitSummary mBenefits;
+    FeeSummary mFees;         ///< The fee summary; information only.
+    BenefitSummary mBenefits; ///< The benefit summary; information only.
     /// The amounts of the forms the stages built; the builder adds the statuses and the total.
     TaxEstimate mTaxEstimate;
     std::vector<AppliedCorrectionInput> mCorrections;
-    std::vector<ReconciliationImpact> mReconciliation;
+    std::vector<ReconciliationImpact> mReconciliation; ///< The rounding impact by ISIN.
     ApplicationDataSources mDataSources;
     /// Indexed by ReportType.
     std::array<ReportInput, 4> mReports;
 };
 
+/// Builds an `ApplicationResult` from the output of all stages.
 class ApplicationResultBuilder final {
   public:
     /// Combines the diagnostics of every stage into the application result.

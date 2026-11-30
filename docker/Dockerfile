@@ -13,6 +13,7 @@ RUN apk add --no-cache \
     clang-extra-tools \
     compiler-rt \
     cppcheck \
+    doxygen \
     g++ \
     libc++-dev \
     libxml2-dev \
