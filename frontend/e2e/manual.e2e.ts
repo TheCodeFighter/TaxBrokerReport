@@ -17,6 +17,10 @@ describe("manual page", () => {
     expect(await page.getByText("Navodila bodo na voljo v eni od naslednjih različic.").count()).toBe(0);
     expect(await page.getByRole("heading", { name: "Vprašanja", level: 2 }).count()).toBe(1);
 
+    // The ECB file steps are a section of their own, with the download address as text.
+    expect(await page.getByRole("heading", { name: "Datoteka s tečaji ECB", level: 2 }).count()).toBe(1);
+    expect(await page.getByText("https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?").count()).toBe(1);
+
     // A contents entry scrolls to its section; the address stays #/manual and the section has the focus.
     const contentsLink = page.getByRole("navigation", { name: "Vsebina" }).getByRole("link", { name: "Rezultat" });
 
@@ -54,6 +58,7 @@ describe("manual page", () => {
     await page.getByRole("heading", { name: "Manual", level: 1 }).waitFor();
 
     expect(await page.getByRole("heading", { name: "The questions", level: 2 }).count()).toBe(1);
+    expect(await page.getByRole("heading", { name: "The ECB rate file", level: 2 }).count()).toBe(1);
     expect(await page.getByRole("link", { name: "Importing into eDavki" }).getAttribute("href")).toBe(
       `${GUIDE}en/edavki.md`,
     );

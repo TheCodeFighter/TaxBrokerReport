@@ -16,7 +16,7 @@ Usage: screenshots.sh
   Needs build/static (scripts/build.sh prod), the frontend packages (scripts/frontend.sh install)
   and the e2e image (scripts/build.sh e2e-image). Nothing is built here. The pictures go to
   runtime/screenshots/ (app_01_porocilo_obrazec.png, app_02_vprasanje.png, app_03_rezultat.png,
-  app_04_navodila.png).
+  app_04_navodila.png, app_00_pozdravna_stran.png).
 EOF2
 }
 

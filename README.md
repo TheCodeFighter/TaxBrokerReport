@@ -9,7 +9,7 @@
 Free, open-source tool for Slovenian investors. It turns Trade Republic and Interactive Brokers
 exports into the FURS XML files for Doh-KDVP, Doh-Div, Doh-DHO and Doh-Obr.
 
-[Slovenian version](README.sl.md) · [User guide](#user-guide) · [Developer documentation](#developer-documentation) · [Donate to Karitas](https://www.karitas.si/daruj/donacija/)
+[Slovenian version](README.sl.md) · [Download](#download) · [User guide](#user-guide) · [Developer documentation](#developer-documentation) · [Donate to Karitas](https://www.karitas.si/daruj/donacija/)
 
 </div>
 
@@ -29,6 +29,8 @@ eDavki as drafts.
 
 **Supported brokers:** Trade Republic (CSV) and Interactive Brokers (Flex Query, XML).
 
+<p align="center"><img src="docs/user/images/app_00_pozdravna_stran.png" alt="The welcome page of the app" width="520"/></p>
+
 The program never guesses. When the files alone cannot decide, it asks you; when it cannot produce
 a safe result, it blocks the report and tells you why. The checks of the XML in eDavki are recorded
 in [verification.md](docs/developer/finance/verification.md).
@@ -43,13 +45,31 @@ in [verification.md](docs/developer/finance/verification.md).
 - **Free and open source.** MIT licensed; every line can be checked.
 - **Slovenian and English.** The app and the guides are in both languages.
 
-## Install
+## Download
 
-Packages are built by CI for Linux (x86-64 and arm64), Windows (x86-64) and macOS (Apple silicon
-and Intel); the first published release comes with the beta. None of the packages are signed yet, so Windows
-and macOS may warn you when you open the app (see
-[code signing](docs/developer/development/code_signing.md)). Steps for each system, and how to
-check where a file comes from, are in the [usage guide](docs/user/en/app_usage.md#install-and-start).
+Find the files on the [releases page](https://github.com/TheCodeFighter/TaxBrokerReport/releases) (the newest release is marked **Latest**). The first
+published release comes with the beta; until then the packages are built for every change as
+artifacts of the CI run. In the file names `<version>` is the version number, for example `2.0.0`.
+
+**Which file do I take?**
+
+| Your computer | How to know | File to download |
+| --- | --- | --- |
+| **Windows** 10 (1903 or newer) or 11, 64-bit | Any recent PC | `TaxBrokerReport-<version>-windows-x86_64.zip` |
+| **Mac with Apple silicon** | Apple menu → "About This Mac" shows "Chip: Apple M1" (or M2, M3, M4) | `TaxBrokerReport-<version>-macos-arm64.dmg` |
+| **Mac with an Intel chip** | "About This Mac" shows "Processor: Intel" | `TaxBrokerReport-<version>-macos-x86_64.dmg` |
+| **Linux, Debian or Ubuntu**, Intel or AMD | `uname -m` prints `x86_64` | `taxbroker_<version>_amd64.deb` |
+| **Linux, Debian or Ubuntu**, ARM (for example Raspberry Pi 4 or newer) | `uname -m` prints `aarch64` | `taxbroker_<version>_arm64.deb` |
+| **Other Linux**, Intel or AMD | `uname -m` prints `x86_64` | `TaxBrokerReport-<version>-x86_64.AppImage` or `taxbroker-<version>-linux-x86_64.tar.gz` |
+| **Other Linux**, ARM | `uname -m` prints `aarch64` | `TaxBrokerReport-<version>-aarch64.AppImage` or `taxbroker-<version>-linux-aarch64.tar.gz` |
+
+Also download `SHA256SUMS` to check the file. The `.cdx.json` files are lists of the libraries
+inside the programs; you do not need them.
+
+None of the packages are signed yet, so Windows and macOS may warn you when you open the app (see
+[code signing](docs/developer/development/code_signing.md)). Steps for each system, the warnings,
+and how to check where a file comes from, are in the
+[usage guide](docs/user/en/app_usage.md#install-and-start).
 
 ## User guide
 

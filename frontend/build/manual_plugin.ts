@@ -24,13 +24,14 @@ interface LanguageConfig {
   sectionIds: string[];
 }
 
-/** Both languages have the same eight `##` sections; the app shows the five in the middle. */
+/** Both languages have the same nine `##` sections; the app shows the six in the middle. */
 export const manualConfig: Record<ManualLanguage, LanguageConfig> = {
   sl: {
     appFile: "uporaba_aplikacije.md",
     exportFile: "izvoz_iz_borze.md",
     sectionIds: [
       "porocilo-korak-za-korakom",
+      "datoteka-s-tecaji-ecb",
       "vprasanja",
       "ko-je-porocilo-blokirano",
       "rezultat",
@@ -42,6 +43,7 @@ export const manualConfig: Record<ManualLanguage, LanguageConfig> = {
     exportFile: "broker_export.md",
     sectionIds: [
       "run-a-report",
+      "the-ecb-rate-file",
       "the-questions",
       "when-the-report-is-blocked",
       "reading-the-result",

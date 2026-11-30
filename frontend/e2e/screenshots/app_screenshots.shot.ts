@@ -126,5 +126,15 @@ describe("screenshots of the user guide", () => {
     await page.goto(`${session.server.origin}/#/manual`);
     await page.getByRole("heading", { name: "Navodila", level: 1 }).waitFor();
     await shot(page, "app_04_navodila.png");
+
+    // The welcome page, for the README: a window tall enough for the whole warning, with the header
+    // shown again (it was hidden for the result picture).
+    await page.setViewportSize({ width: 1100, height: 1150 });
+    await page.locator("header.header").evaluate((header) => {
+      header.style.visibility = "visible";
+    });
+    await page.goto(`${session.server.origin}/#/`);
+    await page.getByRole("heading", { name: "Tax Broker Report", level: 1 }).waitFor();
+    await shot(page, "app_00_pozdravna_stran.png");
   });
 });

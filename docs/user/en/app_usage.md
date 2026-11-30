@@ -144,14 +144,28 @@ Open the **Report** page.
    Slovenian tax residents are supported. With "Remember my details" the program saves them in a
    private file on this computer (you can delete it there); without it nothing is saved.
 5. **Other files (optional).** The ECB rates of the years 2016 to 2025 are built in. For a trade
-   in a foreign currency in another year, add the ECB file of that year (where to get it is in
-   "Limits and support" of the full guide). The reference files hold payer data and tax treaty
+   in a foreign currency in another year, add the ECB file of that year (how to get it is in
+   "The ECB rate file" below). The reference files hold payer data and tax treaty
    texts; the built-in ones are used by default.
 6. Click **Create the reports**. The program reads the files, merges the duplicates, checks the
    history, calculates FIFO and the tax, and writes the XML files.
 
 If the inputs change after a run, the program marks the result as out of date: create the reports
 again. If it cannot go on without an answer from you, it asks a question.
+
+## The ECB rate file
+
+The ECB rates of the years 2016 to 2025 are built in. You need an ECB file only for a trade in a
+foreign currency from a year outside that period (for example 2026). Without it the program cannot
+calculate that trade (see "When the report is blocked").
+
+1. Open this address in a browser: `https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2025-01-01&endPeriod=2025-12-31&format=csvdata`
+2. Replace both years (`2025`) with the year you need. The browser saves a CSV file.
+3. Do not change the file or open it in Excel. Use one file for each year.
+4. On the **Report** page add it under "Other files", "ECB exchange rate files".
+
+The file must be the unmodified ECB Data Portal export (`csvdata`, dataset `EXR`) of one calendar
+year. The wide `eurofxref-hist.csv` and a download with `detail=dataonly` are not accepted.
 
 ## The questions
 
@@ -305,18 +319,3 @@ not saved are lost.
   numbers or file names). Read it before you send it. The "Advanced" section sets the log level
   and saves the log. Questions and suggestions:
   [tax.brokerage.report@gmail.com](mailto:tax.brokerage.report@gmail.com).
-
-### The ECB rate file
-
-The file must be the unmodified ECB Data Portal export (`csvdata`, dataset `EXR`) of one calendar
-year, for example:
-
-```text
-https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2025-01-01&endPeriod=2025-12-31&format=csvdata
-```
-
-Open the address in a browser and replace both years (`2025`) with the year you need; the browser
-saves a CSV file. Do not change the file or open it in Excel. Use one file for each year.
-
-The wide `eurofxref-hist.csv` and a download with `detail=dataonly` are not accepted. Add it under
-"Other files", "ECB exchange rate files".

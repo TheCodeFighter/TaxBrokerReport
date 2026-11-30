@@ -9,7 +9,7 @@
 Brezplačno odprtokodno orodje za slovenske vlagatelje. Iz izvozov Trade Republic in Interactive
 Brokers pripravi datoteke XML za FURS: Doh-KDVP, Doh-Div, Doh-DHO in Doh-Obr.
 
-[English version](README.md) · [Navodila](#navodila-za-uporabo) · [Dokumentacija za razvijalce](#dokumentacija-za-razvijalce) · [Donacija Karitas](https://www.karitas.si/daruj/donacija/)
+[English version](README.md) · [Prenos](#prenos) · [Navodila](#navodila-za-uporabo) · [Dokumentacija za razvijalce](#dokumentacija-za-razvijalce) · [Donacija Karitas](https://www.karitas.si/daruj/donacija/)
 
 </div>
 
@@ -29,6 +29,8 @@ kot osnutke.
 
 **Podprti posredniki:** Trade Republic (CSV) in Interactive Brokers (Flex Query, XML).
 
+<p align="center"><img src="docs/user/images/app_00_pozdravna_stran.png" alt="Pozdravna stran aplikacije" width="520"/></p>
+
 Program ne ugiba. Kadar datoteke same ne zadoščajo, vpraša vas; kadar ne more pripraviti varnega
 rezultata, poročilo blokira in pove, zakaj. Preverjanja datotek XML v eDavkih so zapisana v
 [verification.md](docs/developer/finance/verification.md) (angleško).
@@ -43,13 +45,30 @@ rezultata, poročilo blokira in pove, zakaj. Preverjanja datotek XML v eDavkih s
 - **Brezplačno in odprtokodno.** Licenca MIT; vsako vrstico je mogoče preveriti.
 - **Slovensko in angleško.** Aplikacija in vodniki so v obeh jezikih.
 
-## Namestitev
+## Prenos
 
-CI gradi pakete za Linux (x86-64 in arm64), Windows (x86-64) in macOS (Apple silicon in Intel);
-prvo objavljeno izdajo prinese različica beta. Noben paket še ni podpisan, zato lahko Windows in
-macOS ob zagonu aplikacije prikažeta opozorilo (glejte
-[code_signing.md](docs/developer/development/code_signing.md), angleško). Koraki za vsak sistem in
-preverjanje izvora datoteke so v
+Datoteke so na [strani izdaj](https://github.com/TheCodeFighter/TaxBrokerReport/releases) (najnovejša izdaja ima oznako **Latest**). Prvo objavljeno
+izdajo prinese različica beta; do takrat se paketi gradijo ob vsaki spremembi kot artefakti
+zagona CI. V imenih datotek je `<različica>` številka različice, na primer `2.0.0`.
+
+**Katero datoteko vzamem?**
+
+| Vaš računalnik | Kako ugotovite | Datoteka za prenos |
+| --- | --- | --- |
+| **Windows** 10 (1903 ali novejši) ali 11, 64-bitni | Vsak novejši računalnik | `TaxBrokerReport-<različica>-windows-x86_64.zip` |
+| **Mac z Apple silicon** | Meni Apple → »O tem Macu« pokaže »Čip: Apple M1« (ali M2, M3, M4) | `TaxBrokerReport-<različica>-macos-arm64.dmg` |
+| **Mac z Intelovim čipom** | »O tem Macu« pokaže »Procesor: Intel« | `TaxBrokerReport-<različica>-macos-x86_64.dmg` |
+| **Linux, Debian ali Ubuntu**, Intel ali AMD | `uname -m` izpiše `x86_64` | `taxbroker_<različica>_amd64.deb` |
+| **Linux, Debian ali Ubuntu**, ARM (na primer Raspberry Pi 4 ali novejši) | `uname -m` izpiše `aarch64` | `taxbroker_<različica>_arm64.deb` |
+| **Drug Linux**, Intel ali AMD | `uname -m` izpiše `x86_64` | `TaxBrokerReport-<različica>-x86_64.AppImage` ali `taxbroker-<različica>-linux-x86_64.tar.gz` |
+| **Drug Linux**, ARM | `uname -m` izpiše `aarch64` | `TaxBrokerReport-<različica>-aarch64.AppImage` ali `taxbroker-<različica>-linux-aarch64.tar.gz` |
+
+Za preverjanje datoteke prenesite tudi `SHA256SUMS`. Datoteke `.cdx.json` so seznami knjižnic v
+programih; ne potrebujete jih.
+
+Noben paket še ni podpisan, zato lahko Windows in macOS ob zagonu aplikacije prikažeta opozorilo
+(glejte [code_signing.md](docs/developer/development/code_signing.md), angleško). Koraki za vsak
+sistem, opozorila in preverjanje izvora datoteke so v
 [navodilih za uporabo](docs/user/sl/uporaba_aplikacije.md#namestitev-in-zagon).
 
 ## Navodila za uporabo

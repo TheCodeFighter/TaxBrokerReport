@@ -138,14 +138,29 @@ Odprite stran **Poročilo**.
    Podprti so samo slovenski davčni rezidenti. Z »Zapomni si moje podatke« jih program shrani v
    zasebno datoteko na tem računalniku (in jih lahko tam izbrišete); brez tega se ne shranijo.
 5. **Druge datoteke (neobvezno).** Tečaji ECB so za leta 2016 do 2025 že v programu. Za posel
-   v tuji valuti iz leta zunaj tega obdobja dodajte datoteko ECB za to leto (kje jo dobite, piše
-   v razdelku »Omejitve in podpora« celotnega vodnika). Referenčne datoteke so za podatke o
+   v tuji valuti iz leta zunaj tega obdobja dodajte datoteko ECB za to leto (kako jo dobite, piše
+   v razdelku »Datoteka s tečaji ECB« spodaj). Referenčne datoteke so za podatke o
    izplačevalcih in pogodbah o izogibanju dvojnemu obdavčevanju; privzete so že v programu.
 6. Kliknite **Ustvari poročila**. Program prebere datoteke, združi dvojnike, preveri zgodovino,
    izračuna FIFO in davek ter napiše datoteke XML.
 
 Če se podatki spremenijo po izračunu, program označi rezultat kot zastarel: poročila ustvarite
 znova. Če program ne more nadaljevati brez vašega odgovora, zastavi vprašanje.
+
+## Datoteka s tečaji ECB
+
+Tečaji ECB za leta 2016 do 2025 so že v programu. Datoteko ECB potrebujete samo za posel v tuji
+valuti iz leta zunaj tega obdobja (na primer 2026). Brez nje programa za ta posel ne more izračunati
+(glejte »Ko je poročilo blokirano«).
+
+1. Odprite v brskalniku ta naslov: `https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2025-01-01&endPeriod=2025-12-31&format=csvdata`
+2. Zamenjajte obe letnici (`2025`) z letom, ki ga potrebujete. Brskalnik shrani datoteko CSV.
+3. Datoteke ne spreminjajte in je ne odpirajte v Excelu. Za vsako leto je ena datoteka.
+4. Na strani **Poročilo** jo dodajte pod »Druge datoteke«, »Datoteke s tečaji ECB«.
+
+Datoteka mora biti nespremenjen izvoz podatkovnega portala ECB (`csvdata`, niz podatkov `EXR`) za
+eno koledarsko leto. Širša datoteka `eurofxref-hist.csv` in prenos z `detail=dataonly` nista
+sprejeta.
 
 ## Vprašanja
 
@@ -292,19 +307,3 @@ Program izklopite z gumbom »Izklopi program«; neshranjeni rezultati se izgubij
   kode sporočil, ISIN-i in datumi težav; brez zneskov, imen, davčnih številk in imen datotek).
   Preberite ga, preden ga pošljete. V razdelku »Napredno« lahko nastavite raven dnevnika in
   shranite dnevnik. Vprašanja in predlogi: [tax.brokerage.report@gmail.com](mailto:tax.brokerage.report@gmail.com).
-
-### Datoteka s tečaji ECB
-
-Datoteka mora biti nespremenjen izvoz podatkovnega portala ECB (`csvdata`, niz podatkov `EXR`) za
-eno koledarsko leto, na primer:
-
-```text
-https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?startPeriod=2025-01-01&endPeriod=2025-12-31&format=csvdata
-```
-
-Naslov odprite v brskalniku in v njem zamenjajte obe letnici (`2025`) z letom, ki ga potrebujete;
-brskalnik shrani datoteko CSV. Datoteke ne spreminjajte in je ne odpirajte v Excelu. Za vsako leto
-je ena datoteka.
-
-Širša datoteka `eurofxref-hist.csv` in prenos z `detail=dataonly` nista sprejeta. Dodajte jo
-pod »Druge datoteke«, »Datoteke s tečaji ECB«.
