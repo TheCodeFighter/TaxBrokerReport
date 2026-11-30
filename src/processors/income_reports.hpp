@@ -20,11 +20,9 @@ struct IncomeReports {
     std::vector<UsedOfficialRate> mUsedRates; ///< One per currency and day, by date, then code.
 };
 
-/**
- * Runs the income classification, the dividend stage with its failure choice and the interest
- * stage with its failure choice, in that order, and appends what they found to aInput. It makes
- * no XML; each form keeps its own status in the application result built from aInput.
- */
+/// Runs the income classification, the dividend stage with its failure choice and the interest
+/// stage with its failure choice, in that order, and appends what they found to aInput. It makes
+/// no XML; each form keeps its own status in the application result built from aInput.
 [[nodiscard]] IncomeReports prepareIncomeReports(ApplicationResultInput& aInput,
                                                  const MergedStatement& aStatement,
                                                  const ReportingYearLedger& aLedger,

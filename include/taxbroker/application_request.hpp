@@ -21,7 +21,7 @@ struct BrokerInputFile {
 /// Everything one application run starts from, without HTTP or JSON. The answers are not part of
 /// it: the decision session keeps them.
 struct ApplicationRequest {
-    int mReportingYear{};
+    int mReportingYear{}; ///< The tax year of the reports, from 2000 to 9999.
     FilingType mFilingType{};
     /// Off unless the user turns it on. Only then the capital failure question offers the
     /// developer export of incomplete history.

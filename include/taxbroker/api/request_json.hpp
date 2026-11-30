@@ -41,6 +41,7 @@ struct RunRequestRefusal {
     RunRequestError mError; ///< Why the upload is refused.
     std::string mField;     ///< The taxpayer key for `BadTaxpayer`; empty otherwise or unknown.
 
+    /// Creates a refusal for aError; aField names the taxpayer key for `BadTaxpayer`.
     explicit RunRequestRefusal(RunRequestError aError, std::string aField = {})
         : mError(aError), mField(std::move(aField)) {}
 };

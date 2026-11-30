@@ -15,8 +15,8 @@ enum class DiagnosticSeverity {
     Info,
 };
 
-// These values form part of the frontend API contract. Add new values instead of renaming
-// existing ones once a released frontend consumes them.
+/// These values form part of the frontend API contract. Add new values instead of renaming
+/// existing ones once a released frontend consumes them.
 enum class DiagnosticCode {
     UnknownRowType,
     UnsupportedRowType,
@@ -62,11 +62,13 @@ enum class CashHolder {
     Bank,   ///< A bank - the cash is a bank deposit: Doh-DHO.
 };
 
+/// A problem that a parser found in one input file, row or field.
 struct ParseDiagnostic {
     DiagnosticSeverity mSeverity{DiagnosticSeverity::Error};
     DiagnosticCode mCode{DiagnosticCode::ParseError};
-    // Store only the filename. Exposing a host path is unnecessary for a local browser client.
+    /// Store only the filename. Exposing a host path is unnecessary for a local browser client.
     std::string mSourceFile;
+    /// One-based row of the file (the line for an XML file); none for a diagnostic of the file.
     std::optional<std::size_t> mRowIndex;
     std::optional<std::string> mTransactionId;
     std::optional<std::string> mField;

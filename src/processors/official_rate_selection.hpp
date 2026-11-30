@@ -69,16 +69,14 @@ struct OfficialRateSelection {
     [[nodiscard]] const ProcessingDiagnostic* findMissing(Currency aCurrency, Date aTaxDate) const;
 };
 
-/**
- * Finds the official rate of every foreign currency and tax date in the needs. EUR needs are
- * skipped. When the tax date has no ECB rate, the last earlier ECB rate within kMaxRateDaysBack
- * days is used with a warning, unless the ECB published rates that day without this currency.
- * Otherwise the pair gets a blocking error: the euro replaced the currency, a rate file is not
- * loaded or ends before the day, or the loaded files have no rate. Pair diagnostics are ordered
- * by tax date, then currency code; then come warnings for a used file that starts late in its
- * year or is accepted as a whole year though it ends before the year does. A need with an
- * unknown currency throws std::logic_error.
- */
+/// Finds the official rate of every foreign currency and tax date in the needs. EUR needs are
+/// skipped. When the tax date has no ECB rate, the last earlier ECB rate within kMaxRateDaysBack
+/// days is used with a warning, unless the ECB published rates that day without this currency.
+/// Otherwise the pair gets a blocking error: the euro replaced the currency, a rate file is not
+/// loaded or ends before the day, or the loaded files have no rate. Pair diagnostics are ordered
+/// by tax date, then currency code; then come warnings for a used file that starts late in its
+/// year or is accepted as a whole year though it ends before the year does. A need with an
+/// unknown currency throws std::logic_error.
 [[nodiscard]] OfficialRateSelection selectOfficialRates(const std::vector<RateNeed>& aNeeds,
                                                         const OfficialRateTable& aTable);
 

@@ -51,8 +51,9 @@ enum class RateDirectionVerification {
 
 /// A broker rate with the direction it is read in and how that direction is known.
 struct BrokerExchangeRate {
-    ExchangeRate mValue{};
+    ExchangeRate mValue{}; ///< Rate scaled by `EXCHANGE_RATE_SCALE` (8 decimals).
     ExchangeRateDirection mDirection{ExchangeRateDirection::EurPerForeign};
+    /// Whether that direction is known; only a verified one may convert.
     RateDirectionVerification mVerification{RateDirectionVerification::Unverified};
 
     bool operator==(const BrokerExchangeRate&) const = default;
@@ -78,7 +79,7 @@ constexpr CorpRatio CORP_RATIO_SCALE = 100000000;
 /// An exact split ratio: new shares per old shares, both positive and reduced, never equal.
 /// Example: 2 / 1 means every old share becomes two shares.
 struct SplitRatio {
-    std::int64_t mNewShares{};
+    std::int64_t mNewShares{}; ///< New shares given for mOldShares old shares.
     std::int64_t mOldShares{};
 
     bool operator==(const SplitRatio&) const = default;
@@ -141,7 +142,7 @@ enum class AssetClass {
     Unknown
 };
 
-// Potentially useful for debugging and logging
+/// Potentially useful for debugging and logging
 enum class EventType {
     Trade,
     Dividend,
@@ -195,7 +196,8 @@ enum class PrivateMarketEventType {
 /// Preserves pre-rounding quantities for duplicate checks and later FIFO management.
 struct UnitSourceEvidence {
     SourceReference mSource;
-    std::string mSourceText;
+    std::string mSourceText; ///< Quantity text as the export wrote it.
+    /// Digits cut off by the import rounding; empty when nothing was cut.
     std::string mDiscardedDigits;
     std::string mCanonicalValue; ///< Exact signed source decimal without redundant zeros.
     bool mRoundedAwayFromZero{}; ///< Import rounding increased the magnitude.
@@ -208,13 +210,16 @@ struct InstrumentSourceEvidence {
     SourceReference mSource;
     std::string mName;
     AssetClass mAssetClass{AssetClass::Unknown};
-    std::string mAssetClassLabel;
+    std::string mAssetClassLabel; ///< Asset class text of that row as the export wrote it.
 
     bool operator==(const InstrumentSourceEvidence&) const = default;
 };
 
+/// A split, an ISIN change, a merger or another action on the units of one instrument.
+/// Which fields are set depends on mType.
 struct CorporateAction {
     EventMetadata mMetadata;
+    /// Kind of action; the default is UnresolvedSplit.
     CorporateActionType mType{CorporateActionType::UnresolvedSplit};
     /// Rounded source quantity for UnresolvedSplit, not a verified inventory change.
     /// Its sign does not establish direction; mUnitEvidence retains the exact source decimal.
@@ -236,6 +241,7 @@ struct CorporateAction {
     /// Currency of the row's amounts (mCashProceeds, mMarketValue); Unknown when the source gives
     /// none.
     Currency mAmountCurrency{Currency::Unknown};
+    /// Exact source quantity of the row (see mUnitsDelta).
     std::vector<UnitSourceEvidence> mUnitEvidence;
     std::vector<InstrumentSourceEvidence> mInstrumentEvidence;
 };
@@ -249,17 +255,18 @@ enum class PurchaseKind {
 
 /// The ISIN and name an instrument had when a trade was made.
 struct ListedInstrument {
-    Isin mIsin;
-    std::string mName;
+    Isin mIsin;        ///< ISIN of the instrument at the time of the trade.
+    std::string mName; ///< Name of the instrument at the time of the trade.
 
     bool operator==(const ListedInstrument&) const = default;
 };
 
+/// One buy or sell of an instrument, with the amounts the export gives.
 struct TradeTransaction {
     EventMetadata mMetadata;
     TradeSide mTradeSide{};
-    UnitPrice mUnitPrice{};
-    Units mUnits{};
+    UnitPrice mUnitPrice{}; ///< Price of one unit in mCurrency, 8 decimals (`UNIT_PRICE_SCALE`).
+    Units mUnits{};         ///< Units traded, 8 decimals (`UNITS_SCALE`).
     /// Positive transaction value from the broker export. Some executions omit it.
     std::optional<Money> mAmount;
     /// Positive fee paid; zero when the export has no fee.
@@ -274,6 +281,7 @@ struct TradeTransaction {
     /// Positive second fee the export books with the trade (stamp duty, financial transaction tax),
     /// in mCurrency; zero when there is none.
     Money mTransactionTaxPaid{};
+    /// Exact source quantities of the trade, before rounding to 8 decimals.
     std::vector<UnitSourceEvidence> mUnitEvidence;
     std::vector<InstrumentSourceEvidence> mInstrumentEvidence;
     /// True for the units that left the holding in a takeover for cash only: a sale at the cash
@@ -290,25 +298,28 @@ struct TradeTransaction {
     std::optional<ListedInstrument> mListedAs;
 };
 
+/// An instrument with its trades and corporate actions.
 struct TradeInstrument {
     std::string mName;
     Isin mIsin;
+    /// Asset class; Unknown when the export does not tell.
     AssetClass mAssetClass{AssetClass::Unknown};
     std::vector<TradeTransaction> mTransactions;
     std::vector<CorporateAction> mCorporateActions;
 };
 
+/// One dividend payment, with its withholding tax and the rates the export gives.
 struct DividendTransaction {
     EventMetadata mMetadata;
-    Money mGrossAmount{};
+    Money mGrossAmount{}; ///< Gross dividend in mCurrency, 4 decimals (`MONEY_SCALE`).
     /// Positive withholding in mTaxCurrency; absent when the source tax is blank, which means no
     /// tax was paid.
     std::optional<Money> mTaxPaid;
     /// Optional broker rate with its direction, separate from the official rate selected during
     /// processing.
     std::optional<BrokerExchangeRate> mExchangeRate;
-    Currency mCurrency{Currency::EUR};
-    Currency mTaxCurrency{Currency::EUR};
+    Currency mCurrency{Currency::EUR};    ///< Currency of mGrossAmount.
+    Currency mTaxCurrency{Currency::EUR}; ///< Currency of mTaxPaid.
     std::vector<InstrumentSourceEvidence> mInstrumentEvidence;
     /// The `broker` text of the `broker_payers.csv` rows that may have paid it, when an answer
     /// makes it interest on cash; set by the parser on a dividend row, absent on a dividend netted
@@ -318,23 +329,25 @@ struct DividendTransaction {
     std::optional<std::string> mPayerCountry;
 };
 
+/// An instrument with its dividend payments.
 struct DividendInstrument {
     std::string mName;
     Isin mIsin;
     std::vector<DividendTransaction> mTransactions;
 };
 
+/// One interest payment (a bond coupon or interest on cash), with its tax and rates.
 struct InterestTransaction {
     EventMetadata mMetadata;
-    Money mGrossAmount{};
+    Money mGrossAmount{}; ///< Gross interest in mCurrency, 4 decimals (`MONEY_SCALE`).
     /// Positive withholding in mTaxCurrency; absent when the source tax is blank, which means no
     /// tax was paid.
     std::optional<Money> mTaxPaid;
     /// Optional broker rate with its direction, separate from the official rate selected during
     /// processing.
     std::optional<BrokerExchangeRate> mExchangeRate;
-    Currency mCurrency{Currency::EUR};
-    Currency mTaxCurrency{Currency::EUR};
+    Currency mCurrency{Currency::EUR};    ///< Currency of mGrossAmount.
+    Currency mTaxCurrency{Currency::EUR}; ///< Currency of mTaxPaid.
     std::vector<InstrumentSourceEvidence> mInstrumentEvidence;
     /// Who held the cash on the receipt date; absent for a bond coupon and for a row of unknown
     /// type. Always set by the parser for the interest on cash.
@@ -350,9 +363,11 @@ struct InterestTransaction {
     std::optional<std::string> mPayerCountry;
 };
 
+/// An interest source with its payments; the ISIN is absent when the export has none.
 struct InterestInstrument {
     std::string mName;
     std::optional<Isin> mIsin;
+    /// Kind of interest; UnknownInterest when it could not be told.
     InterestType mInterestType{InterestType::UnknownInterest};
     std::vector<InterestTransaction> mTransactions;
 };
@@ -364,9 +379,10 @@ struct BenefitEvent {
     BenefitType mType{};
     std::string mName;
     std::optional<Isin> mIsin;
+    /// Asset class; Unknown when the export does not tell.
     AssetClass mAssetClass{AssetClass::Unknown};
-    Money mAmount{};
-    Currency mCurrency{Currency::EUR};
+    Money mAmount{}; ///< Value of the credit in mCurrency, 4 decimals (`MONEY_SCALE`).
+    Currency mCurrency{Currency::EUR}; ///< Currency of mAmount.
 };
 
 /// What one step of a bond maturity does. Every value is positive; the kind carries the sign.
@@ -398,14 +414,16 @@ struct BondRedemptionEvent {
     Currency mFeeCurrency{Currency::Unknown};
 };
 
+/// A buy or sell of a private market instrument, as the export lists it.
 struct PrivateMarketEvent {
     EventMetadata mMetadata;
     PrivateMarketEventType mType{};
     std::string mName;
     std::optional<Isin> mIsin;
+    /// Asset class; Unknown when the export does not tell.
     AssetClass mAssetClass{AssetClass::Unknown};
-    Money mAmount{};
-    Money mFeePaid{};
+    Money mAmount{};  ///< Amount of the event in mCurrency, 4 decimals (`MONEY_SCALE`).
+    Money mFeePaid{}; ///< Fee paid, 4 decimals (`MONEY_SCALE`).
     Currency mCurrency{Currency::EUR};
     std::string mDescription;
 };
@@ -446,19 +464,21 @@ struct LeftOutRow {
     LeftOutReason mReason{}; ///< Always set by the creator.
 };
 
+/// All events one broker export gives, grouped by kind.
 struct BrokerStatement {
     std::vector<TradeInstrument> mTradeInstruments;
     std::vector<DividendInstrument> mDividendInstruments;
     std::vector<InterestInstrument> mInterestInstruments;
     std::vector<BenefitEvent> mBenefitEvents;
     std::vector<BondRedemptionEvent> mBondRedemptions; ///< Information only
+    /// Buys and sells of private market instruments.
     std::vector<PrivateMarketEvent> mPrivateMarketEvents;
     std::vector<IncomePaymentRow> mIncomePaymentRows; ///< Added up after the merge.
     std::vector<LeftOutRow> mLeftOutRows;             ///< Not an event; counted in one warning.
 };
 
-// Broker data with structured diagnostics used throughout the processing
-// pipeline and by the frontend API.
+/// Broker data with structured diagnostics used throughout the processing
+/// pipeline and by the frontend API.
 struct ParseResult {
     Broker mBroker{Broker::Unknown};
     BrokerStatement mStatement;

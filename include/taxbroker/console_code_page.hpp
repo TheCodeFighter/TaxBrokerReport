@@ -14,6 +14,7 @@ class ConsoleCodePage {
         InputAndOutput, ///< The input and the output code page.
     };
 
+    /// Switches the code pages that aStreams names to UTF-8.
     explicit ConsoleCodePage(Streams aStreams);
     ~ConsoleCodePage();
 

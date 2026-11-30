@@ -18,7 +18,7 @@ namespace taxbroker {
 /// The first error of a supplied ECB rate file. A broken file fails the run before any
 /// calculation, because a gap would otherwise show up as a missing rate.
 struct RateFileFault {
-    ParseDiagnostic mDiagnostic;
+    ParseDiagnostic mDiagnostic; ///< The error, with the file name only.
 };
 
 /// A supplied file that makes the run impossible: a rate file or a reference file that is not
@@ -55,11 +55,9 @@ inline constexpr std::size_t kMaxParseWorkerLimit = 16;
 /// the default and logs one warning that names the variable, never the value.
 [[nodiscard]] ApplicationRunOptions runOptionsFromEnvironment(const EnvLookup& aEnv);
 
-/**
- * One run of the application service: loads the supplied files, parses, merges, prepares the year
- * and calculates every report in a decision session, in a fixed order; only the parsers run at the
- * same time. It is the public entry point; the stages behind it are not part of the API.
- */
+/// One run of the application service: loads the supplied files, parses, merges, prepares the year
+/// and calculates every report in a decision session, in a fixed order; only the parsers run at the
+/// same time. It is the public entry point; the stages behind it are not part of the API.
 class ApplicationRun final {
   public:
     /// Starts a run. A supplied file that is not valid gives a fault and no run.
@@ -81,7 +79,9 @@ class ApplicationRun final {
 
     ApplicationRun(const ApplicationRun&) = delete;
     ApplicationRun& operator=(const ApplicationRun&) = delete;
+    /// Moves a run; the run it was moved from must not be used afterwards.
     ApplicationRun(ApplicationRun&&) noexcept;
+    /// Moves a run into this one; the run it was moved from must not be used afterwards.
     ApplicationRun& operator=(ApplicationRun&&) noexcept;
     ~ApplicationRun();
 

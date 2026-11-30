@@ -8,7 +8,7 @@
 
 namespace taxbroker {
 
-// The source index is the file's request position, independent of parser completion order.
+/// The source index is the file's request position, independent of parser completion order.
 struct StatementMergeInput {
     std::size_t mSourceIndex{};
     ParseResult mParseResult;
@@ -16,7 +16,7 @@ struct StatementMergeInput {
 
 struct MergedStatement {
     BrokerStatement mPresentation;
-    // Cross-collection chronology; same-day split priority belongs to tax processing.
+    /// Cross-collection chronology; same-day split priority belongs to tax processing.
     std::vector<StatementEventReference> mChronologicalOrder;
     /// The rows left out on purpose, without duplicates across files, in source order. They are
     /// no event: the processing stage counts them for the selected year.

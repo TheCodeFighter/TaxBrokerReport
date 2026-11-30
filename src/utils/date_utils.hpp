@@ -9,8 +9,8 @@
 
 namespace taxbroker {
 
-// YYYY-MM-DDTHH:MM:SS[.fffffffff](Z|+HH:MM|-HH:MM), normalized to UTC milliseconds.
-// Sub-millisecond precision is truncated.
+/// YYYY-MM-DDTHH:MM:SS[.fffffffff](Z|+HH:MM|-HH:MM), normalized to UTC milliseconds.
+/// Sub-millisecond precision is truncated.
 [[nodiscard]] std::optional<SourceTimestamp> parseSourceTimestamp(std::string_view aValue);
 
 } // namespace taxbroker

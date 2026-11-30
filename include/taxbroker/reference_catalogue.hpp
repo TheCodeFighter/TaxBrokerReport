@@ -27,7 +27,7 @@ struct CatalogueSource {
 
 /// The first fault of a reference file, with no value of the file in it.
 struct ReferenceFileFault {
-    std::string mFile;
+    std::string mFile;               ///< The file name only, never the path.
     std::optional<std::size_t> mRow; ///< Logical row, header = 1; none for the whole file.
     DiagnosticMessage mMessage;
 };

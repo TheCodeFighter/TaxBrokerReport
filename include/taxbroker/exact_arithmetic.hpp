@@ -33,10 +33,11 @@ enum class ValuePolicy {
     Positive,
 };
 
+/// The allowed range and sign policy of a rounded or checked 64-bit result.
 struct DestinationRange {
     std::int64_t mMinimum{std::numeric_limits<std::int64_t>::min()};
     std::int64_t mMaximum{std::numeric_limits<std::int64_t>::max()};
-    ValuePolicy mPolicy{ValuePolicy::Signed};
+    ValuePolicy mPolicy{ValuePolicy::Signed}; ///< Sign rule applied on top of the bounds.
 };
 
 /// Stores a number as a reduced numerator/denominator fraction, e.g. 1/3, with a positive
@@ -122,21 +123,25 @@ class ExactRational {
                                                               const BrokerExchangeRate& aRate,
                                                               const DestinationRange& aRange = {});
 
+/// Tie-break key of one allocation part; compared by lot order, then by sale order.
 struct AllocationKey {
-    std::size_t mLotOrder{};
-    std::size_t mSaleOrder{};
+    std::size_t mLotOrder{};  ///< Position of the lot; an earlier lot wins a tie.
+    std::size_t mSaleOrder{}; ///< Position of the sale; an earlier sale wins a tie in one lot.
 
+    /// Orders by lot first, then by sale.
     auto operator<=>(const AllocationKey&) const = default;
 };
 
+/// One exact nonnegative value to allocate, with the key that orders ties; keys must differ.
 struct ExactAllocationPart {
-    ExactRational mValue;
-    AllocationKey mKey;
+    ExactRational mValue; ///< The exact value in major units.
+    AllocationKey mKey;   ///< Orders ties between equal remainders.
 };
 
+/// The result of an allocation: scaled integer parts that add up to the rounded total.
 struct RoundedAllocation {
     std::vector<std::int64_t> mParts;
-    std::int64_t mTotal{};
+    std::int64_t mTotal{}; ///< The exact total rounded once; equals the sum of `mParts`.
     /// Exact combined value minus emitted combined value, in major units.
     ExactRational mResidual;
 };
@@ -147,9 +152,10 @@ struct RoundedAllocation {
 [[nodiscard]] NumericResult<RoundedAllocation>
 allocateLargestRemainder(std::span<const ExactAllocationPart> aParts, std::int64_t aScale);
 
+/// One lot to adjust: its units and its place in the lot order.
 struct UnitAllocationPart {
-    Units mUnits{};
-    std::size_t mLotOrder{};
+    Units mUnits{};          ///< Units of the lot at UNITS_SCALE; must be above 0.
+    std::size_t mLotOrder{}; ///< Position of the lot; an earlier lot wins a tie.
 };
 
 /// Applies the exact new/old share ratio, then allocates the pooled total at UNITS_SCALE.

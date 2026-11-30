@@ -163,12 +163,10 @@ struct ReferenceDataLoad {
     std::optional<ReferenceFileFault> mFault; ///< Set when a name or a file is not valid.
 };
 
-/**
- * The reference data of a run. Each file, named `payers.csv`, `relief_statements.csv` or
- * `broker_payers.csv`, replaces the built-in file of that name whole; the other names keep the
- * built-in file. An empty list gives the built-in data. Another name, or the same name twice, is
- * a fault before any file is read. A supplied file goes through the checks of the built-in files.
- */
+/// The reference data of a run. Each file, named `payers.csv`, `relief_statements.csv` or
+/// `broker_payers.csv`, replaces the built-in file of that name whole; the other names keep the
+/// built-in file. An empty list gives the built-in data. Another name, or the same name twice, is
+/// a fault before any file is read. A supplied file goes through the checks of the built-in files.
 [[nodiscard]] ReferenceDataLoad loadReferenceData(const std::vector<std::filesystem::path>& aFiles,
                                                   std::size_t aMaxFileBytes = kMaxInputFileBytes);
 

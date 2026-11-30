@@ -36,7 +36,7 @@ struct TaxpayerProfile {
     /// The valid text fields by key (`taxNumber`, `name`, `birthDate`, ...), without `isResident`.
     std::map<std::string, std::string> mFields;
     std::vector<std::string> mInvalidKeys; ///< Known keys whose value is not valid, in key order.
-    bool mIsResident{};
+    bool mIsResident{};                    ///< True when the file holds a valid `isResident` key.
     bool mUnreadable{};  ///< Longer than the limit, not JSON or not an object; no fields.
     bool mIgnoredKeys{}; ///< The file holds a key the application does not know.
 };

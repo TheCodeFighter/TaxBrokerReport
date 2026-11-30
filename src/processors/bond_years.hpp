@@ -20,11 +20,9 @@ struct BondYear {
     bool mOverflow{}; ///< A unit total did not fit; mUnits is not exact then.
 };
 
-/**
- * The bonds with an event in the reporting year, by ISIN: the purchases and sales of the trade
- * instruments of class Bond and the maturity rows. The units of a maturity are added up by sum
- * (units out minus units back), never by order.
- */
+/// The bonds with an event in the reporting year, by ISIN: the purchases and sales of the trade
+/// instruments of class Bond and the maturity rows. The units of a maturity are added up by sum
+/// (units out minus units back), never by order.
 [[nodiscard]] std::map<Isin, BondYear> bondYearsOf(const MergedStatement& aStatement,
                                                    const ReportingYearLedger& aLedger);
 

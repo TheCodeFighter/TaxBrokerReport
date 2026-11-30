@@ -18,22 +18,18 @@ struct ReportXmlModels {
     const OtherInterestReportObr* mOther{};        ///< Doh-Obr; null when not written.
 };
 
-/**
- * Runs one writer for aReport and stores its XML and errors in aInput. Any exception, of the
- * standard library or not, gives one `xml_serialization_failed` error for aReport and a log line
- * with aFormName; nothing is rethrown.
- */
+/// Runs one writer for aReport and stores its XML and errors in aInput. Any exception, of the
+/// standard library or not, gives one `xml_serialization_failed` error for aReport and a log line
+/// with aFormName; nothing is rethrown.
 void writeGuardedXml(ApplicationResultInput& aInput,
                      ReportType aReport,
                      std::string_view aFormName,
                      const std::function<XmlWriteResult()>& aWrite);
 
-/**
- * Writes the XML of each form whose model has rows, one writer at a time, and stores it in
- * aInput with the writer's errors. A writer that throws gives `xml_serialization_failed` for its
- * form only and is logged; the other forms keep their XML. A writer throws only with a fixed
- * text, never with a value, a name or an ISIN, because the text goes to the log.
- */
+/// Writes the XML of each form whose model has rows, one writer at a time, and stores it in
+/// aInput with the writer's errors. A writer that throws gives `xml_serialization_failed` for its
+/// form only and is logged; the other forms keep their XML. A writer throws only with a fixed
+/// text, never with a value, a name or an ISIN, because the text goes to the log.
 void writeReportXml(ApplicationResultInput& aInput,
                     const ReportMetadata& aMetadata,
                     const ReportXmlModels& aModels);

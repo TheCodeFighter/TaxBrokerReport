@@ -64,6 +64,7 @@ enum class AnswerRejection {
     MarketValueNotPositive,   ///< A taxable stock merger answer whose market value is 0 or below.
 };
 
+/// One answer or deletion that a call refused, with the reason.
 struct RejectedAnswer {
     /// Position of the answer or of the deleted decision ID in the call.
     std::size_t mIndex{};
@@ -74,10 +75,11 @@ struct RejectedAnswer {
     std::vector<MessageParam> mMessageParams;
 };
 
+/// One answer to an open request, given for one revision of the result.
 struct DecisionAnswer {
     std::string mRequestId;
-    std::uint64_t mRunRevision{};
-    AnswerValue mValue;
+    std::uint64_t mRunRevision{}; ///< The revision of the result the answer was given for.
+    AnswerValue mValue;           ///< The answer; its type must fit the request.
 };
 
 /// It writes nothing to disk.
@@ -92,6 +94,7 @@ class DecisionSession final {
     /// run.
     const ApplicationResult& start(RunCalculation aCalculation);
 
+    /// The result of the last calculation that succeeded.
     [[nodiscard]] const ApplicationResult& result() const {
         return mResult;
     }

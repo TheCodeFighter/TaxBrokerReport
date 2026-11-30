@@ -22,13 +22,15 @@ enum class StatementEventKind {
 
 /// Addresses one event of the merged statement (its presentation lists).
 struct StatementEventReference {
-    StatementEventKind mKind{};
+    StatementEventKind mKind{}; ///< The list of the statement that holds the event.
+    /// Position of the instrument in the statement; none for an event with no instrument.
     std::optional<std::size_t> mInstrumentIndex;
     std::size_t mEventIndex{};
 
     bool operator==(const StatementEventReference&) const = default;
 };
 
+/// A parser diagnostic together with the file it came from.
 struct SourcedParseDiagnostic {
     std::size_t mSourceIndex{};
     Broker mBroker{Broker::Unknown};
@@ -49,11 +51,13 @@ enum class MergeDiagnosticCode {
     IncomeCorrectionLaterYear, ///< Warning: a row booked in a later year than the pay date.
 };
 
+/// One name that an instrument has in the input, with the rows that use it.
 struct InstrumentNameVariant {
     std::string mName;
     std::vector<SourceReference> mSources;
 };
 
+/// One asset class that an instrument has in the input, with the rows that use it.
 struct InstrumentAssetClassVariant {
     AssetClass mAssetClass{AssetClass::Unknown};
     std::vector<SourceReference> mSources;
@@ -69,6 +73,7 @@ enum class InterestEventScope {
     Unknown,    ///< The type is not known (an answer decides): both interest forms.
 };
 
+/// A problem that the merge of the input files found, with its sources and instrument.
 struct MergeDiagnostic {
     DiagnosticSeverity mSeverity{DiagnosticSeverity::Error};
     MergeDiagnosticCode mCode{MergeDiagnosticCode::ConflictingDuplicate};
@@ -80,12 +85,15 @@ struct MergeDiagnostic {
     std::optional<Date> mTaxDate;
     std::optional<std::string> mInstrumentName;
     std::optional<Isin> mIsin;
+    /// Position of the file in the request, when the diagnostic names one file.
     std::optional<std::size_t> mSourceIndex;
     std::vector<StatementEventKind> mEventKinds;
     /// The scope of each interest event the diagnostic is about, sorted, without repeats. Empty
     /// when no interest event is involved.
     std::vector<InterestEventScope> mInterestScopes;
+    /// The different names of the instrument, for an instrument name conflict.
     std::vector<InstrumentNameVariant> mNameVariants;
+    /// The different asset classes of the instrument, for an asset class conflict.
     std::vector<InstrumentAssetClassVariant> mAssetClassVariants;
 };
 
