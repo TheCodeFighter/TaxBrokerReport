@@ -348,7 +348,7 @@ TEST_F(ServerStopTest, FailedNativeStartWritesAndOpensThePageWithTheError) {
     EXPECT_TRUE(contains(page, "TaxBrokerReport did not start"));
     EXPECT_TRUE(contains(page, "TBR_SERVER_PORT must be a whole number from 0 to 65535."));
     EXPECT_TRUE(contains(page, "mailto:tax.brokerage.report@gmail.com"));
-    EXPECT_TRUE(contains(page, "Version 2.0.0"));
+    EXPECT_TRUE(contains(page, "Version 2.0.0 (beta)"));
     EXPECT_FALSE(contains(page, "<script"));
     EXPECT_FALSE(contains(page, mFolder.string())); // no path of this computer
 

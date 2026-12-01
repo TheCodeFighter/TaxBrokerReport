@@ -38,7 +38,7 @@ requires these:
 | **Dev image**, **Development build** | `ci.yml` |
 | **Tests / Required tests** | `tests.yml` |
 | **Analysis / Valgrind**, **Analysis / Cppcheck** | `analysis.yml` |
-| **Checks / Fuzz (Trade Republic parser)**, **Checks / Fuzz (IBKR parser)**, **Checks / Format check**, **Checks / Frontend** | `checks.yml` |
+| **Checks / Fuzz (Trade Republic parser)**, **Checks / Fuzz (IBKR parser)**, **Checks / Format check**, **Checks / Doxygen**, **Checks / Frontend** | `checks.yml` |
 | **Coverage / Coverage (current)**, **Coverage / Coverage (baseline)**, **Coverage / Coverage** | `coverage.yml` |
 | **Production image (Linux x86_64)**, **Browser tests / Chromium** | `production.yml`, `browser-tests.yml` (see "Packages" below) |
 
@@ -317,14 +317,17 @@ the folder listing when it ends.
   the minimum macOS 11.0. The packages of a pull request or of `main` are never signed (no secrets
   in those workflows); only `release.yml` signs the Windows programs (see "Release" and
   `docs/developer/development/code_signing.md`). The README of each package tells how to open the first start.
-- **Release.** `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
+- **Release.** The steps of a release (version, changelogs, checks, tag, publishing) are in
+  [release.md](release.md). `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
   the tag is `v` plus the version of `CMakeLists.txt`, then runs the whole CI and the `Production`
   workflow in parallel (both `workflow_call`; the coverage jobs run on pull requests only), and
   makes a draft GitHub Release from the packages that `Production` built and checked: nine package files (Linux
   x86-64 and arm64: tar.gz, deb, AppImage each; the Windows zip; the two macOS dmg files), five
   SBOM files (one per platform) and one `SHA256SUMS` over the 14, written after every artifact's
-  own sums were checked. The workflow publishes nothing: the maintainer publishes the draft in
-  GitHub. The artifact download drops the
+  own sums were checked. The notes are the section of the version in `CHANGELOG.md` and
+  `CHANGELOG.sl.md` (`scripts/release_notes.sh`, tested by `tests/scripts/release_notes_test.sh`) and
+  a fixed text; a missing section fails the job, and a `(beta)` heading makes it a pre-release. The
+  workflow publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the
   executable bit of the AppImage, so the README tells users to `chmod +x` it.
 - **Code signing (Windows).** The job `sign-windows` of `release.yml` runs after `ci` and
   `production`, only when the repository variable `SIGN_WINDOWS` is `true` (a job `if` cannot read
@@ -390,8 +393,8 @@ scripts/cppcheck.sh
 
 The analysis uses CMake's compile database to cover `src/`, `tests/`, `tools/`, and all headers they
 include. It also checks every header in `include/` and `src/` directly so currently unreferenced
-headers are not missed. Third-party dependencies and the deprecated `legacy-QT-GUI/` tree are
-intentionally excluded. Cppcheck findings fail the `Cppcheck` job of the `CI` workflow.
+headers are not missed. Third-party dependencies are intentionally excluded. Cppcheck findings
+fail the `Cppcheck` job of the `CI` workflow.
 
 The script configures `build/cppcheck` from scratch to create the compile database. With
 `scripts/cppcheck.sh --reuse-build` it uses the compile database of the existing `build/dev`

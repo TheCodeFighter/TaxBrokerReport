@@ -233,8 +233,8 @@ jobs:
   # tools) or Windows with WSL2. This job runs tests/scripts/host_scripts_test.sh on Linux and on
   # macOS with a fake docker and fake browser openers: no image, no build. A real Docker Desktop
   # cannot run on these runners. It also runs tests/scripts/sbom_check_test.sh (the SBOM check of
-  # the release packages). A pull request runs it only when a host script changes; a push to main
-  # always runs it.
+  # the release packages) and tests/scripts/release_notes_test.sh (the release notes of a tag). A
+  # pull request runs it only when a host script changes; a push to main always runs it.
   host-scripts:
     name: Host scripts (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -280,3 +280,4 @@ jobs:
         run: |
           /bin/bash tests/scripts/host_scripts_test.sh
           /bin/bash tests/scripts/sbom_check_test.sh
+          /bin/bash tests/scripts/release_notes_test.sh

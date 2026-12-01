@@ -4,6 +4,10 @@ Ta vodnik pokriva namestitev, zagon in pripravo poročil. Pred tem morate izvozi
 borznega posrednika ([izvoz iz borze](izvoz_iz_borze.md)); po tem pripravljene datoteke uvozite v
 eDavke ([uvoz v eDavke](edavki.md)). Angleška različica: [app_usage.md](../en/app_usage.md).
 
+**Različica 2.0.0 je beta.** Preizkusite jo, pred oddajo preverite vsako vrednost v eDavkih in
+sporočite, kar ne deluje (glejte »Omejitve in podpora«). Kaj program podpira in njegove znane
+omejitve so v [dnevniku sprememb](../../../CHANGELOG.sl.md).
+
 ## Kaj program naredi
 
 **Tax Broker Report** je brezplačno odprtokodno orodje za slovenske vlagatelje. Iz izvozov
@@ -24,8 +28,8 @@ XML ni oddana napoved.
 Program deluje brez povezave z internetom in ne potrebuje namestitve drugih programov. Paketi so
 na voljo za Linux (x86-64 in arm64), Windows (64-bit, Windows 10 različica 1903 ali novejša, in
 Windows 11) in macOS (11 ali novejši, Apple silicon in Intel). Naložite paket in datoteko
-`SHA256SUMS` s strani izdaj projekta na GitHubu. Prvo objavljeno izdajo prinese različica beta;
-do takrat paketi nastajajo ob vsaki spremembi kot izdelki (*artifacts*) delovanja CI.
+`SHA256SUMS` s strani izdaj projekta na GitHubu. Beta je **predizdaja** (*pre-release*): stran je
+ne označi z **Latest**, zato odprite izdajo neposredno.
 
 Ob zagonu program odpre brskalnik na enkratni povezavi (deluje enkrat in 2 minuti). Če se
 brskalnik ne odpre, prekopirajte povezavo, ki jo program izpiše, v brskalnik. Program izklopite z
@@ -307,3 +311,26 @@ Program izklopite z gumbom »Izklopi program«; neshranjeni rezultati se izgubij
   kode sporočil, ISIN-i in datumi težav; brez zneskov, imen, davčnih številk in imen datotek).
   Preberite ga, preden ga pošljete. V razdelku »Napredno« lahko nastavite raven dnevnika in
   shranite dnevnik. Vprašanja in predlogi: [tax.brokerage.report@gmail.com](mailto:tax.brokerage.report@gmail.com).
+- **Prijava napake:** odprite zadevo (*issue*) z
+  [obrazcem za prijavo napake](https://github.com/TheCodeFighter/TaxBrokerReport/issues/new?template=bug_report.yml)
+  (obrazec je v angleščini, pišete lahko tudi slovensko). Vanjo nikoli ne vpisujte osebnih podatkov:
+  brez zneskov, davčnih številk, imen in izvoznih datotek. Navedite različico programa (noga
+  strani), sistem, posrednika, obrazec, besedilo sporočila, ki ga pokaže aplikacija (brez zneskov in
+  imen), in korake, po možnosti pa še nekaj izmišljenih vrstic, ki težavo pokažejo. Poročilo za
+  podporo (vsebuje kode sporočil) pošljite samo po e-pošti, nikoli v zadevi. Varnostne težave nikoli
+  ne sporočajte javno (glejte [SECURITY.md](../../../SECURITY.md)).
+- **Tečaji ECB** za leta 2016 do 2025 so vgrajeni; drugo leto potrebuje svojo datoteko ECB (glejte
+  »Datoteka s tečaji ECB«). Doh-Div za vsako izplačilo zapiše vrsto `1` (dividenda): ali izplačilo
+  tujega sklada ali ETF-ja potrebuje vrsto `4`, FURS ni potrdil. Nekatere vrstice obveznic Trade
+  Republic (na primer odkup) so ugibanje, zato poročilo z obveznicami še posebej previdno preverite.
+  Paketa za Windows in macOS nista podpisana.
+
+## Prejšnja različica
+
+Različice 1.x so bile namizna aplikacija Qt, ki je brala PDF davčnega poročila Trade Republic in
+pripravila Doh-KDVP, Doh-Div in Doh-DHO. Ni vzdrževana in ne dobiva popravkov. Njena zadnja
+izdaja je
+[v1.0.0-rc.1](https://github.com/TheCodeFighter/TaxBrokerReport/releases/tag/v1.0.0-rc.1), koda in
+dokumentacija pa sta na
+[veji main-legacy](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy). Ta program
+jo nadomešča: bere izvoz CSV iz Trade Republic, zato PDF ni več potreben.

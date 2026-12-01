@@ -4,12 +4,15 @@ name: Release
 # format and frontend; the coverage jobs run on pull requests only) and the `Production` workflow
 # (the Release builds, the packages of every platform and the browser tests) in parallel, and then
 # leaves the packages that the second built and checked (Linux x86-64 and arm64, Windows x86-64,
-# macOS Apple Silicon and Intel) and an SBOM for each platform in a DRAFT GitHub Release. The
+# macOS Apple Silicon and Intel) and an SBOM for each platform in a DRAFT GitHub Release (a
+# pre-release while the changelog heading of the version says `(beta)`). The
 # `attest` job first attests every file (build provenance, and the SBOM on the packages of its
 # platform), so `gh attestation verify` shows that this repository built it. Nothing is
 # published: the maintainer reads the draft in GitHub (Releases) and publishes it by hand. The tag
 # must be `v` plus the version of CMakeLists.txt, so the footer of the application shows exactly
-# the released version.
+# the released version. The notes are the section `## <version>` of CHANGELOG.md and of
+# CHANGELOG.sl.md (scripts/release_notes.sh), then the fixed text about the files; a missing
+# section fails the job before anything is created.
 #
 # Signing is OFF for now: SignPath Foundation declined the project (2026-11-30), so `SIGN_WINDOWS` is
 # not set and the Windows zip ships unsigned. The job stays for a later application or a paid plan.
@@ -406,13 +409,48 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(ls | wc -l)" -eq 15
 
+      # The changelogs come from the tagged commit, which `check-tag` found on main.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The section of the version in both changelogs (English first). The heading `(beta)` makes
+      # the release a pre-release, and it must agree with TBR_RELEASE_STAGE in CMakeLists.txt,
+      # which puts the same mark into the footer of the application.
+      - name: Read the release notes from the changelogs
+        id: changelog
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME#v}"
+          scripts/release_notes.sh CHANGELOG.md "$version" > "$RUNNER_TEMP/notes_en.md"
+          scripts/release_notes.sh CHANGELOG.sl.md "$version" > "$RUNNER_TEMP/notes_sl.md"
+
+          stage="$(sed -n 's/^set(TBR_RELEASE_STAGE "\([a-z]*\)").*/\1/p' CMakeLists.txt)"
+
+          if scripts/release_notes.sh --beta CHANGELOG.md "$version"; then
+            test "$stage" = beta || { echo "The changelog says (beta), but TBR_RELEASE_STAGE is '$stage'." >&2; exit 1; }
+            scripts/release_notes.sh --beta CHANGELOG.sl.md "$version" ||
+              { echo "CHANGELOG.sl.md does not say (beta)." >&2; exit 1; }
+            echo "beta=true" >> "$GITHUB_OUTPUT"
+          else
+            test -z "$stage" || { echo "The changelog says no (beta), but TBR_RELEASE_STAGE is '$stage'." >&2; exit 1; }
+            ! scripts/release_notes.sh --beta CHANGELOG.sl.md "$version" ||
+              { echo "CHANGELOG.sl.md says (beta), CHANGELOG.md does not." >&2; exit 1; }
+            echo "beta=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Make the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SIGNED_WINDOWS: ${{ needs.attest.outputs.signed_windows }}
+          BETA: ${{ steps.changelog.outputs.beta }}
         run: |
           set -euo pipefail
+
+          version="${GITHUB_REF_NAME#v}"
 
           if [ "$SIGNED_WINDOWS" = true ]; then
             signing="The Windows programs are signed by SignPath Foundation (free code signing for open source by SignPath.io). The macOS app has no developer signature: the install guide (docs/user/en/app_usage.md) says what the first start shows."
@@ -420,11 +458,27 @@ jobs:
             signing="The Windows and macOS packages are not signed: the install guide (docs/user/en/app_usage.md) says what the first start shows."
           fi
 
-          notes="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the user guide (docs/user/en/app_usage.md, section "Install and start", or docs/user/sl/uporaba_aplikacije.md) for the steps. $signing"
+          files="Packages for Linux (x86-64 and arm64: a tar.gz, a .deb and an AppImage each), Windows (x86-64: a zip) and macOS (Apple Silicon and Intel: a .dmg each), and the SBOM (the libraries inside the programs) of each platform (.cdx.json). Check the file against SHA256SUMS, and check that this repository built it with: gh attestation verify <file> --repo $GH_REPO. See the user guide (docs/user/en/app_usage.md, section \"Install and start\", or docs/user/sl/uporaba_aplikacije.md) for the steps. $signing"
+
+          {
+            cat "$RUNNER_TEMP/notes_en.md"
+            printf '\n---\n\n'
+            cat "$RUNNER_TEMP/notes_sl.md"
+            printf '\n---\n\n%s\n' "$files"
+          } > "$RUNNER_TEMP/notes.md"
+
+          if [ "$BETA" = true ]; then
+            title="TaxBrokerReport $version (beta)"
+            flags=(--prerelease)
+          else
+            title="TaxBrokerReport $version"
+            flags=()
+          fi
 
           gh release create "$GITHUB_REF_NAME" \
             --draft \
             --verify-tag \
-            --title "TaxBrokerReport ${GITHUB_REF_NAME#v}" \
-            --notes "$notes" \
+            --title "$title" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}" \
             "$RUNNER_TEMP"/release/*

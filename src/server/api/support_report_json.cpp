@@ -318,7 +318,7 @@ std::string dumpReport(const Json& aReport) {
 namespace taxbroker::api {
 
 SupportReportApp currentSupportReportApp() {
-    return {.mVersion = std::string{buildVersion()},
+    return {.mVersion = buildVersionLabel(),
             .mBuild = std::string{buildTypeName()},
             .mPlatform = buildSystemName()};
 }

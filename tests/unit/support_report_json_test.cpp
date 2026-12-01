@@ -27,6 +27,12 @@ Json serialize(const ApplicationResult& aResult) {
     return Json::parse(api::serializeSupportReport(fixedApp(), fixedRun(), aResult));
 }
 
+TEST(SupportReportJsonUnitTest, TheCurrentAppHoldsTheVersionWithTheReleaseStage) {
+    const api::SupportReportApp app = api::currentSupportReportApp();
+
+    EXPECT_EQ(app.mVersion, "2.0.0 (beta)");
+}
+
 TEST(SupportReportJsonUnitTest, TheRunHoldsTheFilingTypeAndTheDeveloperModeAsWords) {
     ApplicationResultInput input{.mReportingYear = 2024};
     const Json report = serialize(ApplicationResultBuilder::build(std::move(input)));

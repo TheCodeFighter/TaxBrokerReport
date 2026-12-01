@@ -35,4 +35,16 @@ describe("language", () => {
     expect(await page.getByRole("button", { name: "EN" }).getAttribute("aria-pressed")).toBe("true");
     expect(await page.getByRole("button", { name: "Create the reports" }).count()).toBe(1);
   });
+
+  it("E18 shows the version with the release stage in the footer, in both languages", async () => {
+    const page = await openReportPage(session.context, session.server);
+
+    // Slovenian first; the version number is the project version and the stage is the beta mark.
+    expect(await page.locator("footer.footer").innerText()).toBe("Različica 2.0.0 (beta)");
+
+    await page.getByRole("button", { name: "EN" }).click();
+    await page.getByRole("button", { name: "Create the reports" }).waitFor();
+
+    expect(await page.locator("footer.footer").innerText()).toBe("Version 2.0.0 (beta)");
+  });
 });

@@ -37,7 +37,6 @@ case "$mode" in
             cmake -S /workspace -B /workspace/build/test-debug -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
             '-DCMAKE_CXX_FLAGS_DEBUG=-g3 -O0 -fno-omit-frame-pointer -fstandalone-debug' \
-            -DBUILD_LEGACY_GUI=OFF \
             -DBUILD_DEBUG_TOOLS=OFF
 
         compose run --rm --no-deps -T dev \

@@ -35,10 +35,25 @@ constexpr std::string_view kProcessor =
     "unknown";
 #endif
 
+constexpr std::string_view kReleaseStage = TAXBROKER_RELEASE_STAGE;
+
 } // namespace
 
 std::string_view buildVersion() {
     return TAXBROKER_VERSION;
+}
+
+std::string buildVersionLabel() {
+    std::string text{buildVersion()};
+
+    if (!kReleaseStage.empty())
+    {
+        text += " (";
+        text += kReleaseStage;
+        text += ')';
+    }
+
+    return text;
 }
 
 std::string buildInfoText() {
@@ -73,7 +88,11 @@ std::string buildPlatformText() {
 }
 
 void logProgramStart(std::string_view aProgram) {
-    LOG_INFO("{} started: {} ({})", buildInfoText(), aProgram, buildPlatformText());
+    LOG_INFO("{} {} started: {} ({})",
+             kProgramName,
+             buildVersionLabel(),
+             aProgram,
+             buildPlatformText());
 }
 
 } // namespace taxbroker

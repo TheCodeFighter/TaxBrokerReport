@@ -17,7 +17,7 @@ inline constexpr unsigned kSupportReportVersion = 1;
 
 /// The build that made the report. Plain values, so a test can fix them.
 struct SupportReportApp {
-    std::string mVersion;  ///< For example `2.0.0`.
+    std::string mVersion;  ///< Version and release stage, for example `2.0.0 (beta)`.
     std::string mBuild;    ///< `release` or `debug`.
     std::string mPlatform; ///< For example `linux x86_64`.
 };

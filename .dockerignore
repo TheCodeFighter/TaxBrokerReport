@@ -6,8 +6,6 @@ coverage/
 logs/
 runtime/
 tmp/
-legacy-QT-GUI/build/
-legacy-QT-GUI/tmp/
 **/CMakeCache.txt
 **/CMakeFiles/
 **/CTestTestfile.cmake

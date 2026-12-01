@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 project(TaxBrokerReport VERSION 2.0.0 LANGUAGES CXX)
 
+# The stage of this release shown next to the version in the footer, the log and the support
+# report: `beta`, or empty for a stable release. The version number itself (packages, `--version`,
+# the release tag) never carries it. Change it with the version, before the tag (release.md).
+set(TBR_RELEASE_STAGE "beta")
+
 if(MSVC)
     # For the icon and the version information of the Windows programs.
     enable_language(RC)
@@ -79,8 +84,6 @@ function(tbr_add_windows_resources aTarget aInternalName aDescription)
     endif()
 endfunction()
 
-# Option to build legacy QT GUI
-option(BUILD_LEGACY_GUI "Build the legacy Qt-based GUI codebase" OFF)
 option(BUILD_DEBUG_TOOLS "Build local debugging tools" OFF)
 # The unit and integration tests. The production image turns them off: it ships only the two
 # executables, so it needs neither GoogleTest nor libxml2.
@@ -145,10 +148,6 @@ endif()
 # Boost error codes keep the source file and line of the place that made them; that would put the
 # folder of the Boost headers (the vcpkg folder of the build machine) into the program.
 add_compile_definitions(BOOST_DISABLE_CURRENT_LOCATION)
-
-if(BUILD_LEGACY_GUI)
-    add_subdirectory(legacy-QT-GUI)
-endif()
 
 include(FetchContent)
 

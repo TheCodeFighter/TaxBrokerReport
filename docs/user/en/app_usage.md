@@ -6,6 +6,10 @@ eDavki ([importing into eDavki](edavki.md)). Slovenian version:
 [uporaba_aplikacije.md](../sl/uporaba_aplikacije.md). The pictures of the app show its Slovenian
 version.
 
+**Version 2.0.0 is a beta.** Try it, check every value in eDavki before you file, and report what
+is wrong (see "Limits and support"). What it supports and its known limits are in the
+[changelog](../../../CHANGELOG.md).
+
 ## What the program does
 
 **Tax Broker Report** is a free, open-source tool for Slovenian investors. It turns broker exports
@@ -26,8 +30,8 @@ not a filed return.
 The program works offline and needs no other software. The packages are for Linux (x86-64 and
 arm64), Windows (64-bit, Windows 10 version 1903 or newer, and Windows 11) and macOS (11 or
 newer, Apple silicon and Intel). Download the package and the `SHA256SUMS` file from the releases
-page of the project on GitHub. The first published release comes with the beta; until then the
-packages are built for every change as artifacts of the CI run.
+page of the project on GitHub. The beta is a **pre-release**: the page does not mark it
+**Latest**, so open the release itself.
 
 When it starts, the program opens your browser on a one-time link (it works once, for 2 minutes).
 If the browser does not open, copy the link that the program prints into it. Stop the program with
@@ -319,3 +323,25 @@ not saved are lost.
   numbers or file names). Read it before you send it. The "Advanced" section sets the log level
   and saves the log. Questions and suggestions:
   [tax.brokerage.report@gmail.com](mailto:tax.brokerage.report@gmail.com).
+- **Report a bug:** open an issue with the
+  [bug report form](https://github.com/TheCodeFighter/TaxBrokerReport/issues/new?template=bug_report.yml).
+  Never put personal data in it: no amounts, tax numbers, names or export files. Give the program
+  version (the footer of the page), your system, the broker, the form, the text of the message the
+  app shows (without amounts or names) and the steps, and, if you can, a few made-up rows that show
+  the problem. The support report (it holds the message codes) goes only by e-mail, never in the
+  issue. A security problem is never reported in public (see
+  [SECURITY.md](../../../SECURITY.md)).
+- **The ECB rates** of 2016 to 2025 are built in; another year needs its ECB file (see "The ECB
+  rate file"). Doh-Div writes type `1` (dividend) for every payment: whether the payout of a
+  foreign fund or ETF needs type `4` is not confirmed by FURS. Some Trade Republic bond rows
+  (for example a redemption) are guesses, so check a report with bonds with extra care. The
+  Windows and macOS packages are not signed.
+
+## Earlier version
+
+Versions 1.x were a Qt desktop application that read the Trade Republic PDF tax report and wrote
+Doh-KDVP, Doh-Div and Doh-DHO. It is not maintained and gets no fixes. Its last release is
+[v1.0.0-rc.1](https://github.com/TheCodeFighter/TaxBrokerReport/releases/tag/v1.0.0-rc.1) and its
+code and documentation are on the
+[main-legacy branch](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy). This
+program replaces it: it reads the Trade Republic CSV export, so the PDF is not needed.

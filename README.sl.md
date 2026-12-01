@@ -15,6 +15,10 @@ Brokers pripravi datoteke XML za FURS: Doh-KDVP, Doh-Div, Doh-DHO in Doh-Obr.
 
 ---
 
+> **Beta.** Različica 2.0.0 je beta: preizkusite jo, pred oddajo preverite vsako vrednost v eDavkih
+> in [sporočite, kar ne deluje](https://github.com/TheCodeFighter/TaxBrokerReport/issues/new?template=bug_report.yml).
+> Kaj podpira in njene znane omejitve so v [dnevniku sprememb](CHANGELOG.sl.md).
+
 ## Kaj naredi
 
 Za eno davčno leto program prebere izvoze posrednikov in napiše obrazce, ki jih uvozite v eDavke
@@ -47,9 +51,11 @@ rezultata, poročilo blokira in pove, zakaj. Preverjanja datotek XML v eDavkih s
 
 ## Prenos
 
-Datoteke so na [strani izdaj](https://github.com/TheCodeFighter/TaxBrokerReport/releases) (najnovejša izdaja ima oznako **Latest**). Prvo objavljeno
-izdajo prinese različica beta; do takrat se paketi gradijo ob vsaki spremembi kot artefakti
-zagona CI. V imenih datotek je `<različica>` številka različice, na primer `2.0.0`.
+Datoteke so na [strani izdaj](https://github.com/TheCodeFighter/TaxBrokerReport/releases).
+Različica 2.0.0 je **predizdaja** (*pre-release*, beta), zato je stran ne označi z **Latest**.
+Vsaka izdaja ima svoje opombe, [CHANGELOG.sl.md](CHANGELOG.sl.md) ([CHANGELOG.md](CHANGELOG.md) v
+angleščini) pa našteje, kaj program podpira in kakšne so znane omejitve. V imenih datotek je
+`<različica>` številka različice, na primer `2.0.0`.
 
 **Katero datoteko vzamem?**
 
@@ -87,8 +93,15 @@ Slovenščina je glavni jezik; vsak vodnik obstaja tudi v angleščini. Bistvo j
 Samo v angleščini. Začnite s [CONTRIBUTING.md](CONTRIBUTING.md): davčna pravila, FIFO, arhitektura,
 gradnja in preizkusi so v [docs/developer/](docs/developer/development/development.md).
 
-Prejšnja aplikacija Qt in njena dokumentacija sta na
-[veji main-legacy](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy).
+## Prejšnja različica
+
+Različice 1.x so bile namizna aplikacija Qt, ki je brala PDF davčnega poročila Trade Republic in
+pripravila Doh-KDVP, Doh-Div in Doh-DHO. Ni vzdrževana in ne dobiva popravkov. Njena zadnja
+izdaja je
+[v1.0.0-rc.1](https://github.com/TheCodeFighter/TaxBrokerReport/releases/tag/v1.0.0-rc.1), koda in
+dokumentacija pa sta na
+[veji main-legacy](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy). Nova
+aplikacija jo nadomešča: bere izvoz CSV iz Trade Republic, zato PDF ni več potreben.
 
 ## Podprite projekt
 

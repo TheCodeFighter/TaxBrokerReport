@@ -53,7 +53,7 @@ int failStart(const EnvLookup& aEnv,
     }
 
     const std::optional<std::filesystem::path> page =
-        writeStartFailurePage(aEnv, aMessage, buildVersion());
+        writeStartFailurePage(aEnv, aMessage, buildVersionLabel());
 
     if (!page.has_value())
     {
@@ -172,7 +172,7 @@ int StartServer(const EnvLookup& aEnv,
             aHooks.mMaxFileBytes,
             aHooks.mRunOptions,
             embeddedStaticFiles(),
-            buildVersion(),
+            buildVersionLabel(),
             ProfileStore::forUser(aEnv));
 
         // A TBR_LAUNCH_FILE folder is made by the caller (Docker: scripts/run.sh).

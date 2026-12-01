@@ -16,8 +16,8 @@
   "devDependencies": {
     "@types/node": "24.19.2",
     "playwright-core": "1.65.1",
-    "typescript": "5.9.3",
-    "vite": "7.3.8",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
     "vitest": "5.1.2"
   }
 }

@@ -24,7 +24,10 @@ interface LanguageConfig {
   sectionIds: string[];
 }
 
-/** Both languages have the same nine `##` sections; the app shows the six in the middle. */
+/**
+ * Both languages have the same ten `##` sections; the app shows six of them (from the report steps
+ * to privacy).
+ */
 export const manualConfig: Record<ManualLanguage, LanguageConfig> = {
   sl: {
     appFile: "uporaba_aplikacije.md",

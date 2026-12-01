@@ -76,7 +76,7 @@ and unrelated reports remain available. The other-interest exclusion flow is def
 
 The application JSON contract is version 2 because replacing the previously documented single
 `interest` result changes its shape and API values. Parser diagnostics JSON is a developer format
-with `schemaVersion` 1 and no compatibility promise before the beta.
+with `schemaVersion` 1 and no compatibility promise.
 
 This contract is implemented in `ApplicationResultBuilder`
 (`include/taxbroker/application_result.hpp`) and `serializeApplicationResultJson`: diagnostic
@@ -1256,7 +1256,7 @@ messages are never sorting keys.
 ## Parser API compatibility
 
 The parser diagnostics JSON (`serializeDiagnosticsJson`, `schemaVersion` 1) is a developer format
-until the beta, and no compatibility promise covers it. It keeps the existing enum values and
+and no compatibility promise covers it. It keeps the existing enum values and
 status values (`success`, `completed_with_warnings`, `completed_with_errors`), omits unavailable
 optional fields, and gained `messageKey` and `messageParams` for each diagnostic.
 

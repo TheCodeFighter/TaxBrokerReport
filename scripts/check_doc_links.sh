@@ -12,7 +12,7 @@ checked=0
 # Tracked and new (not yet added) files, so a check before `git add` sees the new documents; a file
 # that was deleted in the working tree is skipped.
 mapfile -t listed < <(git ls-files --cached --others --exclude-standard '*.md' | sort -u |
-    grep -vE '^(legacy-QT-GUI|tmp)/')
+    grep -vE '^tmp/')
 
 files=()
 
@@ -48,7 +48,7 @@ for file in "${files[@]}"; do
 done
 
 # The documents moved into docs/user and docs/developer; no file may use the old flat path.
-old_paths="$(git grep -nE --untracked 'docs/[a-z_]+\.md' -- . ':!legacy-QT-GUI' ':!tmp' || true)"
+old_paths="$(git grep -nE --untracked 'docs/[a-z_]+\.md' -- . ':!tmp' || true)"
 
 if [[ -n "$old_paths" ]]; then
     echo "Old document path (docs/<name>.md):" >&2

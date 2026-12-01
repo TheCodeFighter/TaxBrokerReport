@@ -94,7 +94,7 @@ TEST_F(CliLogTest, ALogLevelOfInfoLogsTheStartTheStagesAndTheResult) {
 
     EXPECT_EQ(report({"--log-level", "info"}), kExitSuccess);
 
-    EXPECT_EQ(log.count("TaxBrokerReport 2.0.0 started: report ("), 1U);
+    EXPECT_EQ(log.count("TaxBrokerReport 2.0.0 (beta) started: report ("), 1U);
     EXPECT_EQ(log.count("Stage rates: supplied files 0"), 1U);
     EXPECT_EQ(log.count("Stage reference: supplied files 0"), 1U);
     // Three Trade Republic rows are three events, from one source, without a problem.
