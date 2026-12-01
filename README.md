@@ -15,6 +15,10 @@ exports into the FURS XML files for Doh-KDVP, Doh-Div, Doh-DHO and Doh-Obr.
 
 ---
 
+> **Beta.** Version 2.0.0 is a beta: try it, check every value in eDavki before you file, and
+> [report what is wrong](https://github.com/TheCodeFighter/TaxBrokerReport/issues/new?template=bug_report.yml).
+> What it supports and its known limits are in the [changelog](CHANGELOG.md).
+
 ## What it does
 
 For one tax year, the program reads your broker exports and writes the forms you import into
@@ -47,9 +51,11 @@ in [verification.md](docs/developer/finance/verification.md).
 
 ## Download
 
-Find the files on the [releases page](https://github.com/TheCodeFighter/TaxBrokerReport/releases) (the newest release is marked **Latest**). The first
-published release comes with the beta; until then the packages are built for every change as
-artifacts of the CI run. In the file names `<version>` is the version number, for example `2.0.0`.
+Find the files on the [releases page](https://github.com/TheCodeFighter/TaxBrokerReport/releases).
+Version 2.0.0 is a **pre-release** (a beta), so the page does not mark it **Latest**. Each release
+has its notes, and [CHANGELOG.md](CHANGELOG.md) ([CHANGELOG.sl.md](CHANGELOG.sl.md) in Slovenian)
+lists what the program supports and its known limits. In the file names `<version>` is the version
+number, for example `2.0.0`.
 
 **Which file do I take?**
 
@@ -90,11 +96,17 @@ English only. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 | --- | --- |
 | Finance | [tax rules](docs/developer/finance/tax_rules.md), [FIFO](docs/developer/finance/fifo.md), [calculations](docs/developer/finance/calculations.md), [reference data](docs/developer/finance/reference_data.md), [verification](docs/developer/finance/verification.md) |
 | Architecture | [architecture](docs/developer/architecture/architecture.md), [plan](docs/developer/architecture/plan.md), [diagnostics](docs/developer/architecture/diagnostics.md) |
-| Development | [build, run and tests](docs/developer/development/development.md), [code signing](docs/developer/development/code_signing.md), [Docker setup](docker/docker_doc.md) |
+| Development | [build, run and tests](docs/developer/development/development.md), [making a release](docs/developer/development/release.md), [code signing](docs/developer/development/code_signing.md), [Docker setup](docker/docker_doc.md) |
 | Debugging | [debugging](docs/developer/debugging/debugging.md), [logging](docs/developer/debugging/logging.md) |
 
-The earlier Qt application and its documentation are on the
-[main-legacy branch](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy).
+## Earlier version
+
+Versions 1.x were a Qt desktop application that read the Trade Republic PDF tax report and wrote
+Doh-KDVP, Doh-Div and Doh-DHO. It is not maintained and gets no fixes. Its last release is
+[v1.0.0-rc.1](https://github.com/TheCodeFighter/TaxBrokerReport/releases/tag/v1.0.0-rc.1) and its
+code and documentation are on the
+[main-legacy branch](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy). This
+application replaces it: it reads the Trade Republic CSV export, so the PDF is not needed.
 
 ## Support the project
 

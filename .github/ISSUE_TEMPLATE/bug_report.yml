@@ -1,0 +1,86 @@
+name: Bug report
+description: Something in TaxBrokerReport is wrong (a form, a value, a question, a message, a crash).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hvala za prijavo. Pišete lahko v slovenščini ali angleščini. / Thank you for the report. You can write in Slovenian or English.
+
+        **This is a public page.** Never put personal data here: no amounts, tax numbers, names, addresses, screenshots of a report or export files. The support report of the app goes only by e-mail to tax.brokerage.report@gmail.com. A security problem is never reported here: see SECURITY.md.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Personal data
+      options:
+        - label: I removed all personal data, amounts, tax numbers, names and export files from this report.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Program version
+      description: The footer of the page, or `taxbroker --version`.
+      placeholder: "2.0.0 (beta)"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and package
+      description: The operating system and the file you downloaded.
+      placeholder: "Windows 11, TaxBrokerReport-2.0.0-windows-x86_64.zip"
+    validations:
+      required: true
+  - type: dropdown
+    id: broker
+    attributes:
+      label: Broker
+      multiple: true
+      options:
+        - Trade Republic
+        - Interactive Brokers
+        - Not about a broker file
+    validations:
+      required: true
+  - type: dropdown
+    id: form
+    attributes:
+      label: Form
+      multiple: true
+      options:
+        - Doh-KDVP
+        - Doh-Div
+        - Doh-DHO
+        - Doh-Obr
+        - No form (start, page, questions, other)
+    validations:
+      required: true
+  - type: input
+    id: codes
+    attributes:
+      label: Message text
+      description: The text of the warning or error the app shows, without amounts, names or tax numbers. The codes (for example `missing_exchange_rate`) are in the support report of the app; you may copy only the `code` values from it.
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you did, in order, from the start of the program (the tax year, the kinds of files, the answers you gave).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual
+      description: What you expected, and what happened instead. Describe a wrong value (for example "the gain of one sale is too high"), do not write the value.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Made-up rows that show the problem (optional)
+      description: A few rows you wrote yourself (for example 3 lines of a Trade Republic CSV with invented values) that show the same problem. Never a row from your own export.
+      render: text
+    validations:
+      required: false

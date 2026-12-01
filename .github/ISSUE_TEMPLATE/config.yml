@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/TheCodeFighter/TaxBrokerReport/security/advisories/new
+    about: Report a vulnerability privately. Never in a public issue (see SECURITY.md).
+  - name: Question or support report (e-mail)
+    url: mailto:tax.brokerage.report@gmail.com
+    about: Questions, suggestions, and the support report of the app. Do not post the support report or your data in a public issue.

@@ -11,7 +11,7 @@ const docsUser = fileURLToPath(new URL("../docs/user", import.meta.url));
 // and every image is a file (assetsInlineLimit 0).
 export default defineConfig({
   plugins: [manualPlugin(docsUser)],
-  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
+  oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
   build: {
     outDir: "../build/frontend/dist",
     emptyOutDir: true,

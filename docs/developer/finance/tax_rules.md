@@ -1127,8 +1127,8 @@ away from zero, and never reduced by each other. The gross is not netted against
 **Type code.** The instructions list 1 dividend, 2 hidden profit distribution, 3 profit on
 profit-sharing debt securities and 4 income from a distribution of an investment fund (except as
 interest). The app writes `1` for every payment, as the earlier app did. Unconfirmed: whether a
-distribution of a foreign fund or ETF is `4`; the FURS chatbot could not say. Ask FURS before
-the beta.
+distribution of a foreign fund or ETF is `4`; the FURS chatbot could not say. It is a known limit
+of the 2.0.0 beta; ask FURS before the stable release.
 
 **Rows the form cannot hold.** The writer never repairs a value. A gross that rounds to `0.00` or
 less, a negative tax, a date outside the year, a country that is not two capital letters, a payer

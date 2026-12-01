@@ -212,7 +212,7 @@ is supplied.
 A bond leaves several kinds of rows in a Trade Republic export. The shapes marked **verified** were
 checked against a real export of one USD bond (outside user source); only the shapes were kept, never
 its values. The rest are **guesses**, marked `GUESS` in the parser and its tests, and must be
-checked against a real export before the beta.
+checked against a real export before the stable release. They are a known limit of the 2.0.0 beta.
 `tests/test_data/csv/README.md` explains the synthetic fixture that copies the verified shapes.
 
 | Row | Status | What the parser does |
@@ -905,7 +905,7 @@ are outside the current TR/IBKR import scope; their special treatment is not par
 The complete application diagnostic model, revision-bound decisions, deterministic ordering,
 privacy boundary, and four independent form statuses are defined in [`diagnostics.md`](diagnostics.md).
 Application JSON uses version 2 for this expanded result. Parser diagnostics JSON is a developer
-format until the beta (see "JSON contract" below).
+format with no compatibility promise (see "JSON contract" below).
 
 ### FIFO matching contract
 
@@ -2146,11 +2146,11 @@ as `null`.
 `GET /api/messages` ("Frontend").
 
 The strings used by `severity`, `code`, `messageKey`, `broker`, and `status` are API values for the
-frontend. No JSON contract is frozen before the beta: `schemaVersion` stays 1, and a field may
-still be renamed or removed. From the first released frontend on, these values are not renamed
-within a schema version. Add a new code or key for new behavior, and increment `schemaVersion` for
-a breaking contract change. This versioning protects the current backend and future frontend
-contract; it does not cover the legacy project.
+frontend. The parser diagnostics JSON is a developer format: `schemaVersion` stays 1, and a
+field may still be renamed or removed. The application JSON and these values are not renamed
+within a schema version from the 2.0.0 release on. Add a new code or key for new behavior, and
+increment `schemaVersion` for a breaking contract change. This versioning protects the current
+backend and frontend contract; it does not cover the legacy project.
 
 For privacy, the response exposes only the uploaded filename, never an absolute host path. It also
 does not duplicate raw financial field values. The CSV row number, transaction ID, field name,

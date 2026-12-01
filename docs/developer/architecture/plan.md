@@ -58,7 +58,10 @@ accepted by eDavki. All required behavior must be ported into the new implementa
 
 The new application must not have a runtime, build, packaging, or data dependency on the legacy
 project. Tests and documentation in the new application must preserve the required behavior so the
-legacy tree can eventually be deleted.
+legacy tree could be deleted. It is deleted from `main`: the earlier Qt application, with its
+code and documentation, stays on the
+[main-legacy branch](https://github.com/TheCodeFighter/TaxBrokerReport/tree/main-legacy) as a
+behavioral reference only.
 
 ### Correctness before concurrency
 

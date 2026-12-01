@@ -6,9 +6,13 @@ Thank you for helping improve TaxBrokerReport. By participating, you agree to fo
 ## Before starting
 
 - Search existing issues before opening a new one.
+- A bug report uses the bug report form and never holds personal data (no amounts, tax numbers,
+  names or export files); a few made-up rows that show the problem are best.
 - Use the epic template for a milestone or large body of work.
 - Use the implementation issue template for focused work and link its parent epic.
 - Discuss large architectural changes before implementation.
+- The earlier Qt application is on the `main-legacy` branch (not in `main`). It is a reference for
+  behavior only: nothing here may depend on it.
 
 ## Development workflow
 

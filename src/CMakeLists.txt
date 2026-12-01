@@ -122,8 +122,11 @@ target_include_directories(taxbroker_core
     ${CSV_PARSER_INCLUDE_DIR}
 )
 
-# The version of the program, for the start line of the log and GET /api/version.
-target_compile_definitions(taxbroker_core PRIVATE TAXBROKER_VERSION="${PROJECT_VERSION}")
+# The version of the program and the stage of the release (`beta` or empty), for the start line of
+# the log, the support report and GET /api/version.
+target_compile_definitions(taxbroker_core PRIVATE
+    TAXBROKER_VERSION="${PROJECT_VERSION}"
+    TAXBROKER_RELEASE_STAGE="${TBR_RELEASE_STAGE}")
 
 target_link_libraries(taxbroker_core
     PUBLIC

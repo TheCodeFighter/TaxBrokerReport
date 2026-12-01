@@ -25,6 +25,13 @@ TEST(BuildInfoTest, TheVersionIsTheProjectVersion) {
     EXPECT_EQ(buildInfoText(), "TaxBrokerReport 2.0.0");
 }
 
+TEST(BuildInfoTest, TheVersionLabelAddsTheReleaseStageForTheFooterTheLogAndTheSupportReport) {
+    // The stage is `beta` while TBR_RELEASE_STAGE in CMakeLists.txt says so; the version number
+    // and `--version` (buildInfoText) never carry it, so the packages keep `2.0.0`.
+    EXPECT_EQ(buildVersionLabel(), "2.0.0 (beta)");
+    EXPECT_EQ(buildInfoText(), "TaxBrokerReport 2.0.0");
+}
+
 TEST(BuildInfoTest, ThePlatformTextHoldsOnlyCompileTimeFacts) {
     const std::string text = buildPlatformText();
 
@@ -49,7 +56,7 @@ TEST(BuildInfoTest, TheStartLineNamesTheProgramAndNothingPrivate) {
 
     logProgramStart("report");
 
-    EXPECT_EQ(log.count("TaxBrokerReport 2.0.0 started: report ("), 1U);
+    EXPECT_EQ(log.count("TaxBrokerReport 2.0.0 (beta) started: report ("), 1U);
     EXPECT_EQ(log.count("/"), 0U); // no path
     EXPECT_EQ(log.count(", " + std::string{kSystem} + " "), 1U);
 }
