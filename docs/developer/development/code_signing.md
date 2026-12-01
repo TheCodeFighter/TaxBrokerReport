@@ -20,9 +20,26 @@ SignPath Foundation (free code signing for open source projects) turned the appl
 2026-11-30: the project does not yet show enough public visibility (stars, forks, contributors,
 outside mentions). The Windows programs therefore ship without an Authenticode signature, and
 Windows shows "Unknown publisher" and SmartScreen at the first start; the user guide says what to
-click. The signing job `sign-windows` of `release.yml` stays in place but is off, because the
-repository variable `SIGN_WINDOWS` is not `true`. The project can apply again once it is better
-known, or use a paid SignPath subscription; then the rest of this page applies.
+click. `release.yml` has no signing job: the repository allows only actions of GitHub, and GitHub
+checks every `uses:` before a run starts, so the SignPath action in a switched-off job still
+stopped the first release (`startup_failure`). The project can apply again once it is better
+known, or use a paid SignPath subscription; then "Bring signing back" and the rest of this page
+apply.
+
+## Bring signing back
+
+1. Restore the job `sign-windows` and its two steps in `attest` (download and use the signed
+   package, the `signed_windows` output and the signed text of the notes) from the git history of
+   `.github/workflows/release.yml` (commit of TBR-0184), and use the current commit hash of the
+   SignPath action.
+2. In Settings, Actions, General, allow exactly that action at that commit hash (not `@*`), and
+   again at each hash update.
+3. Set the secret `SIGNPATH_API_TOKEN` and the variables `SIGNPATH_ORGANIZATION_ID` and
+   `SIGNPATH_PROJECT_SLUG` in the environment `release` (required reviewer: the maintainer).
+4. Keep `packaging/windows/signpath-artifact-configuration.xml` and
+   `scripts/smoke_native_package.sh --signed` / `--signed-test` (both stay in the repository),
+   run a trial with the policy `test-signing`, then change the README texts and the user guide
+   back.
 
 ## Why macOS is only signed ad hoc
 
@@ -32,7 +49,7 @@ that an arm64 program needs to start, with the hardened runtime on. The README t
 the app the first time ("Open Anyway"). Only the signing identity would change if a membership is
 ever paid for.
 
-## When signing is switched on: roles (SignPath policy)
+## When signing is back: roles (SignPath policy)
 
 - **Committers and reviewers:** the contributors of this repository; changes go in through pull
   requests that the repository owner reviews.
@@ -41,7 +58,7 @@ ever paid for.
 
 A release is signed with the SignPath Foundation certificate only from a pushed tag `v<version>`
 (only the owner can push one) after the whole CI and the `Production` workflow passed, by the
-workflow `release.yml` and the signing policy `release-signing`. A manual trial run of the same
+release workflow and the signing policy `release-signing`. A manual trial run of the same
 workflow uses the separate policy `test-signing` (a test certificate, never shown to users). The
 signing token is a secret of the environment `release` and is read by one job only.
 
