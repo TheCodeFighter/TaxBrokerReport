@@ -314,8 +314,7 @@ the folder listing when it ends.
   required), the libc++ fast hardening mode, `/Brepro` and the path maps that keep the build
   folders out of the programs. The Windows programs carry an icon and version information
   (`resources/windows/`), the app has the bundle id `io.github.thecodefighter.taxbrokerreport` and
-  the minimum macOS 11.0. The packages of a pull request or of `main` are never signed (no secrets
-  in those workflows); only `release.yml` signs the Windows programs (see "Release" and
+  the minimum macOS 11.0. No package is signed with a developer identity (see "Code signing" below and
   `docs/developer/development/code_signing.md`). The README of each package tells how to open the first start.
 - **Release.** The steps of a release (version, changelogs, checks, tag, publishing) are in
   [release.md](release.md). `.github/workflows/release.yml` runs on a pushed tag `v<version>`: it checks that
@@ -329,37 +328,13 @@ the folder listing when it ends.
   a fixed text; a missing section fails the job, and a `(beta)` heading makes it a pre-release. The
   workflow publishes nothing: the maintainer publishes the draft in GitHub. The artifact download drops the
   executable bit of the AppImage, so the README tells users to `chmod +x` it.
-- **Code signing (Windows).** The job `sign-windows` of `release.yml` runs after `ci` and
-  `production`, only when the repository variable `SIGN_WINDOWS` is `true` (a job `if` cannot read
-  an environment variable). It has the environment `release` and is the only job that reads
-  `secrets.SIGNPATH_API_TOKEN` (and the variables `SIGNPATH_ORGANIZATION_ID` and
-  `SIGNPATH_PROJECT_SLUG`). It uploads the zip, submits it to SignPath (signing policy
-  `release-signing` for a tag, `test-signing` for a manual trial, manual approval, artifact configuration in
-  `packaging/windows/signpath-artifact-configuration.xml`), checks the signed zip with
-  `scripts/smoke_native_package.sh --signed` (both `.exe` Authenticode `Valid`, signer SignPath
-  Foundation; `--signed-test` for the trial: a signature with a signer, status not checked) and uploads it with new sums (`signed-taxbroker-windows-x86_64-<commit>`). `attest`
-  then uses that folder in place of the unsigned one, so the release `SHA256SUMS` and the
-  attestations are of the signed zip; the names and the 15 files do not change. A skipped job (switch
-  off) lets the release go through with the zip as built, and the notes say it is unsigned; a failed
-  one stops it. macOS stays signed ad hoc (no paid Apple membership) and Linux is not signed.
-  **Trial run:** start `Release` by hand (Actions, "Run workflow", branch `main`). It builds,
-  signs with the test certificate (policy `test-signing`) and checks the zip, and keeps `signed-taxbroker-windows-x86_64-<commit>` for 3 days; it
-  checks no tag and attests and drafts nothing. SignPath Foundation turned the project down on 2026-11-30 (not enough public visibility), so
-  `SIGN_WINDOWS` stays unset, the Windows zip ships unsigned and the README texts and the user guide
-  say so. A tag does not wait for the switch. Do the trial and set `SIGN_WINDOWS` only after a new
-  application (or a paid plan) is approved, and then change those texts back.
-  **Settings by hand (GitHub and SignPath):**
-  1. Settings, Rules, Rulesets: "Release tags" for the tags `v*`: restrict creations, updates and
-     deletions, block force pushes; bypass: the repository admin role only.
-  2. Settings, Environments, `release`: required reviewer the maintainer; deployment branches and
-     tags: `v*` and `main`; secret `SIGNPATH_API_TOKEN`; variables `SIGNPATH_ORGANIZATION_ID` and
-     `SIGNPATH_PROJECT_SLUG`. The variable `SIGN_WINDOWS` (`true`) is a repository variable, set
-     only once SignPath has approved (not yet).
-  3. Settings, General, Releases: "Enable release immutability".
-  4. SignPath: the application (repository URL, MIT licence, `docs/developer/development/code_signing.md` as the
-     code-signing policy page, MFA on GitHub and SignPath), the project, the artifact
-     configuration, the signing policies `release-signing` and `test-signing`, both with manual approval, and
-     the GitHub trusted build system.
+- **Code signing (Windows).** Not used. SignPath Foundation turned the project down on 2026-11-30
+  (not enough public visibility), so the Windows zip ships unsigned and the README texts and the
+  user guide say so. The signing job `sign-windows` (TBR-0184) was removed from `release.yml`: the
+  repository allows only actions of GitHub, GitHub checks every `uses:` of a workflow before the
+  run starts, and a switched-off job with an outside action still stopped the first release
+  (`startup_failure`). `docs/developer/development/code_signing.md` ("Bring signing back") says how to restore it. macOS stays signed ad hoc (no
+  paid Apple membership) and Linux is not signed.
 - **Supply chain.** Every download of a build is pinned by a hash that cannot move: the Alpine
   base image by the digest of its multi-arch index (every `FROM` in `docker/Dockerfile`;
   Dependabot raises the tag and the digest together), spdlog, csv-parser, nlohmann_json, pugixml
