@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Checks the SBOM (CycloneDX JSON) that CMake wrote for a build: the format version, the version of
-# the application, the exact list of components of its platform, and that the version of every
-# library is the one on its line in THIRD_PARTY_NOTICES.txt. Prints each failure to stderr and
-# exits 1 when there is one. It needs jq. It runs on Linux, macOS (bash 3.2) and Windows (Git
-# Bash), so it keeps to the basics of bash. When a library changes, update the table below,
-# packaging/sbom.cdx.json.in and THIRD_PARTY_NOTICES.txt together.
+# Checks the SBOM (CycloneDX JSON) that CMake wrote for a build: the format version, the serial
+# number (urn:uuid:<uuid>, the attestation action needs it), the version of the application, the
+# exact list of components of its platform, and that the version of every library is the one on its
+# line in THIRD_PARTY_NOTICES.txt. Prints each failure to stderr and exits 1 when there is one. It
+# needs jq. It runs on Linux, macOS (bash 3.2) and Windows (Git Bash), so it keeps to the basics of
+# bash. When a library changes, update the table below, packaging/sbom.cdx.json.in and
+# THIRD_PARTY_NOTICES.txt together.
 set -u
 
 usage() {
@@ -57,6 +58,12 @@ spec_version="$(jqr -r '.specVersion // ""' "$sbom")"
 
 if [[ "$spec_version" != "1.6" ]]; then
     fail "specVersion is '$spec_version', expected 1.6"
+fi
+
+serial="$(jqr -r '.serialNumber // ""' "$sbom")"
+
+if ! [[ "$serial" =~ ^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    fail "serialNumber is '$serial', expected urn:uuid:<uuid> (the attestation action needs it)"
 fi
 
 app_version="$(jqr -r '.metadata.component.version // ""' "$sbom")"

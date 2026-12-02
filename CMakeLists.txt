@@ -306,6 +306,10 @@ elseif(TBR_SBOM_OS STREQUAL "windows")
     }")
 endif()
 
+# The serial number of the SBOM (the attestation action needs it). It is derived from the version
+# and the platform, so a build stays reproducible and each platform has its own.
+string(UUID TBR_SBOM_SERIAL NAMESPACE "3e671687-395b-41f5-a30f-a58921a69b79"
+    NAME "taxbroker-${PROJECT_VERSION}-${TBR_SBOM_PLATFORM}" TYPE SHA1)
 configure_file("${CMAKE_SOURCE_DIR}/packaging/sbom.cdx.json.in"
     "${CMAKE_BINARY_DIR}/taxbroker.cdx.json" @ONLY)
 

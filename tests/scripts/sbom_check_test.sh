@@ -66,7 +66,7 @@ run_check() {
 
 # ---- 1. A Linux x86-64 SBOM with the eight components and the right version: passes ------------
 cat >"$work/case1.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -86,7 +86,7 @@ check_contains "1: stdout" "SBOM check passed: linux-x86_64, version 2.0.0." "$w
 
 # ---- 2. A macOS arm64 SBOM: the six libraries, Boost 1.92.0, no runtime: passes -----------------
 cat >"$work/case2.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"macos-arm64"}]}},
  "components":[
@@ -103,7 +103,7 @@ check_empty "2: stderr" "$work/case2.err"
 
 # ---- 3. spdlog 1.15.4 (the notices say 1.15.3): fails and names spdlog ---------------------------
 cat >"$work/case3.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -122,7 +122,7 @@ check_contains "3: stderr" "spdlog 1.15.4 is not in" "$work/case3.err"
 
 # ---- 4. The application version is 1.9.0, the project version 2.0.0: fails and names both -------
 cat >"$work/case4.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"1.9.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -141,7 +141,7 @@ check_contains "4: stderr" "the application version is '1.9.0', expected 2.0.0" 
 
 # ---- 5. The pugixml component is missing: fails and names pugixml --------------------------------
 cat >"$work/case5.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -159,7 +159,7 @@ check_contains "5: stderr" "missing component pugixml for linux-x86_64" "$work/c
 
 # ---- 6. A macOS SBOM with a musl component: fails and names musl ---------------------------------
 cat >"$work/case6.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"macos-arm64"}]}},
  "components":[
@@ -177,7 +177,7 @@ check_contains "6: stderr" "unexpected component musl for macos-arm64" "$work/ca
 
 # ---- 7. specVersion 1.5 instead of 1.6: fails ----------------------------------------------------
 cat >"$work/case7.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.5","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.5","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -202,7 +202,7 @@ check_contains "8: stderr" "is not valid JSON" "$work/case8.err"
 
 # ---- 9. A Linux SBOM with Boost 1.92.0 (the Windows and macOS version): fails and names Boost ----
 cat >"$work/case9.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -222,7 +222,7 @@ check_contains "9: stderr" "'1.92.0 on Linux'" "$work/case9.err"
 
 # ---- 10. spdlog is listed twice (1.15.3 and 9.9.9): fails and names spdlog ----------------------
 cat >"$work/case10.json" <<'EOF2'
-{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79","version":1,
  "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
    "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
  "components":[
@@ -239,6 +239,44 @@ EOF2
 run_check case10 "$work/case10.json" 2.0.0
 check_equal "10: exit code" 1 "$code"
 check_contains "10: stderr" "component spdlog is listed more than once" "$work/case10.err"
+
+# ---- 11. No serialNumber (the attestation action refuses such a file): fails --------------------
+cat >"$work/case11.json" <<'EOF2'
+{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+ "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
+   "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
+ "components":[
+  {"name":"spdlog","version":"1.15.3"},
+  {"name":"csv-parser","version":"2.5.2"},
+  {"name":"nlohmann_json","version":"3.12.0"},
+  {"name":"pugixml","version":"1.16"},
+  {"name":"Boost","version":"1.84.0"},
+  {"name":"Preact","version":"10.29.8"},
+  {"name":"musl","version":"1.2.6"},
+  {"name":"gcc-runtime","version":"15.2.0"}]}
+EOF2
+run_check case11 "$work/case11.json" 2.0.0
+check_equal "11: exit code" 1 "$code"
+check_contains "11: stderr" "serialNumber is '', expected urn:uuid:<uuid>" "$work/case11.err"
+
+# ---- 12. serialNumber is a bare UUID without the urn:uuid: prefix: fails ------------------------
+cat >"$work/case12.json" <<'EOF2'
+{"bomFormat":"CycloneDX","specVersion":"1.6","serialNumber":"3e671687-395b-41f5-a30f-a58921a69b79","version":1,
+ "metadata":{"component":{"type":"application","name":"TaxBrokerReport","version":"2.0.0",
+   "properties":[{"name":"taxbroker:platform","value":"linux-x86_64"}]}},
+ "components":[
+  {"name":"spdlog","version":"1.15.3"},
+  {"name":"csv-parser","version":"2.5.2"},
+  {"name":"nlohmann_json","version":"3.12.0"},
+  {"name":"pugixml","version":"1.16"},
+  {"name":"Boost","version":"1.84.0"},
+  {"name":"Preact","version":"10.29.8"},
+  {"name":"musl","version":"1.2.6"},
+  {"name":"gcc-runtime","version":"15.2.0"}]}
+EOF2
+run_check case12 "$work/case12.json" 2.0.0
+check_equal "12: exit code" 1 "$code"
+check_contains "12: stderr" "serialNumber is '3e671687-395b-41f5-a30f-a58921a69b79', expected urn:uuid:<uuid>" "$work/case12.err"
 
 echo "$checks checks, $failures failure(s)."
 
