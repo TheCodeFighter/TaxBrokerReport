@@ -341,7 +341,8 @@ the folder listing when it ends.
   and GoogleTest by `URL` + `URL_HASH` (the library versions and hashes are variables at the top
   of the dependency part of `CMakeLists.txt`), lcov and the AppImage runtime by SHA-256 in the
   Dockerfile. The CMake configure writes the SBOM (CycloneDX 1.6, `packaging/sbom.cdx.json.in`,
-  `taxbroker.cdx.json` in the build folder; no timestamp or serial number, so it is reproducible):
+  `taxbroker.cdx.json` in the build folder; no timestamp; the serial number is a UUID made from the
+  version and the platform, so it is reproducible and the attestation action accepts it):
   the libraries with versions, licences and hashes, and the musl and GCC runtime (Linux) or the
   static Microsoft runtime (Windows). It ships next to each package as
   `taxbroker-<version>-<platform>.cdx.json` and is in that platform's `SHA256SUMS`.
