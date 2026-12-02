@@ -42,13 +42,15 @@ po 60 minutah brez uporabe.
 Za vsak procesor so tri datoteke iste izdaje. Programi so statični in ne potrebujejo knjižnic.
 Najprej preverite datoteke: `sha256sum -c SHA256SUMS`.
 Vrsto procesorja izpiše `uname -m`: `x86_64` (Intel in AMD, običajni računalnik) ali `aarch64`
-(ARM, na primer Raspberry Pi 4 ali novejši). Vzemite datoteke s to besedo v imenu; paket `.deb`
-ju imenuje `amd64` in `arm64`. Primeri uporabljajo `x86_64`.
+(ARM, na primer Raspberry Pi 4 ali novejši). Vzemite datoteke s to besedo v imenu. Primeri
+uporabljajo `x86_64`.
 
-- **tar.gz:** `tar -xzf taxbroker-2.0.0-linux-x86_64.tar.gz`, nato v novi mapi `./taxbroker_server`.
-- **deb (Debian, Ubuntu):** `sudo apt install ./taxbroker_2.0.0_amd64.deb` (`_arm64.deb` na
-  ARM). Doda TaxBrokerReport v meni aplikacij in ukaza `taxbroker` in `taxbroker_server`.
-- **AppImage:** `chmod +x TaxBrokerReport-2.0.0-x86_64.AppImage`, nato dvojni klik ali zagon.
+- **tar.gz:** `tar -xzf TaxBrokerReport-2.0.0-linux-x86_64.tar.gz`, nato v novi mapi
+  `./taxbroker_server`.
+- **deb (Debian, Ubuntu):** `sudo apt install ./TaxBrokerReport-2.0.0-linux-x86_64.deb`
+  (`-linux-aarch64.deb` na ARM). Doda TaxBrokerReport v meni aplikacij in ukaza `taxbroker` in
+  `taxbroker_server`.
+- **AppImage:** `chmod +x TaxBrokerReport-2.0.0-linux-x86_64.AppImage`, nato dvojni klik ali zagon.
   Z argumenti zažene ukazno vrstico. Na nekaterih sistemih potrebuje FUSE 2 (paket `libfuse2`);
   `APPIMAGE_EXTRACT_AND_RUN=1` ga zažene brez FUSE.
 
@@ -111,7 +113,7 @@ Odstranitev: povlecite TaxBrokerReport v koš in po potrebi izbrišite
 
 ### Od kod je datoteka
 
-Vsaka datoteka izdaje (paketi in datoteke `.cdx.json`) je potrjena (*attested*) s strani GitHub
+Vsaka datoteka izdaje (paketi in datoteke `.sbom.cdx.json`) je potrjena (*attested*) s strani GitHub
 Actions tega repozitorija: zgrajena je iz označene različice kode, ne na osebnem računalniku. S
 programom [GitHub CLI](https://cli.github.com):
 
@@ -121,8 +123,8 @@ gh attestation verify TaxBrokerReport-2.0.0-windows-x86_64.zip --repo TheCodeFig
 
 Uspešno preverjanje izpiše `Verification succeeded!` in potek dela, ki je datoteko zgradil.
 Potrdilo imajo samo datoteke objavljene izdaje; datoteka iz izdelkov CI ga nima. Ob paketih je za
-vsako platformo seznam knjižnic v programu (SBOM, `taxbroker-<različica>-<platforma>.cdx.json`,
-CycloneDX). Tudi ta je potrjen: preverite ga z
+vsako platformo seznam knjižnic v programu (SBOM,
+`TaxBrokerReport-<različica>-<platforma>.sbom.cdx.json`, CycloneDX). Tudi ta je potrjen: preverite ga z
 `gh attestation verify <datoteka> --repo TheCodeFighter/TaxBrokerReport --predicate-type https://cyclonedx.org/bom`.
 
 ## Poročilo korak za korakom

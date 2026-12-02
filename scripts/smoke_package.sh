@@ -13,10 +13,10 @@ usage() {
 Usage: smoke_package.sh PACKAGE_DIR
 
   Checks the Linux packages that scripts/package.sh made (PACKAGE_DIR, usually build/package) for
-  the CPU of this computer (x86_64: `-x86_64` and `_amd64` names; aarch64: `-aarch64` and
-  `_arm64`; the packages are built on the CPU they are checked on):
+  the CPU of this computer (x86_64: `-linux-x86_64` names; aarch64: `-linux-aarch64`; the
+  packages are built on the CPU they are checked on):
 
-    - SHA256SUMS matches the three packages and the SBOM (.cdx.json)
+    - SHA256SUMS matches the three packages and the SBOM (.sbom.cdx.json)
     - the tar.gz: entries, modes, owner, `--version`, the report CLI against the golden file,
       the log folder, and the server (start, link, page and assets, SIGHUP, SIGTERM)
     - the deb in a clean Ubuntu 24.04 container without network: install, `--version`, the report
@@ -129,10 +129,11 @@ case "$(uname -m)" in
         ;;
 esac
 
-tar_file="$package_dir/taxbroker-$version-linux-$cpu.tar.gz"
-deb_file="$package_dir/taxbroker_${version}_${deb_arch}.deb"
-appimage_file="$package_dir/TaxBrokerReport-$version-$cpu.AppImage"
-sbom_file="$package_dir/taxbroker-$version-linux-$cpu.cdx.json"
+base_name="TaxBrokerReport-$version-linux-$cpu"
+tar_file="$package_dir/$base_name.tar.gz"
+deb_file="$package_dir/$base_name.deb"
+appimage_file="$package_dir/$base_name.AppImage"
+sbom_file="$package_dir/$base_name.sbom.cdx.json"
 
 echo "==> The packages of version $version"
 
@@ -151,12 +152,12 @@ check "SHA256SUMS has four lines" test "$(wc -l <"$package_dir/SHA256SUMS")" -eq
 # ---- P1, P2: the tar
 echo "==> tar.gz"
 expected_entries="$(printf '%s\n' \
-    "taxbroker-$version-linux-$cpu/" \
-    "taxbroker-$version-linux-$cpu/LICENSE" \
-    "taxbroker-$version-linux-$cpu/README.txt" \
-    "taxbroker-$version-linux-$cpu/THIRD_PARTY_NOTICES.txt" \
-    "taxbroker-$version-linux-$cpu/taxbroker" \
-    "taxbroker-$version-linux-$cpu/taxbroker_server")"
+    "$base_name/" \
+    "$base_name/LICENSE" \
+    "$base_name/README.txt" \
+    "$base_name/THIRD_PARTY_NOTICES.txt" \
+    "$base_name/taxbroker" \
+    "$base_name/taxbroker_server")"
 actual_entries="$(tar -tzf "$tar_file")"
 
 if [[ "$actual_entries" == "$expected_entries" ]]; then
@@ -166,7 +167,7 @@ else
 fi
 
 # Mode, owner and name of every entry (`tar -tv` prints: mode owner/group size date time name).
-modes="$(tar -tvzf "$tar_file" | awk '{print $1, $2, $NF}' | sed "s#taxbroker-$version-linux-$cpu/#./#")"
+modes="$(tar -tvzf "$tar_file" | awk '{print $1, $2, $NF}' | sed "s#$base_name/#./#")"
 expected_modes="$(printf '%s\n' \
     "drwxr-xr-x 0/0 ./" \
     "-rw-r--r-- 0/0 ./LICENSE" \
@@ -182,7 +183,7 @@ else
 fi
 
 tar -xzf "$tar_file" -C "$work"
-tar_dir="$work/taxbroker-$version-linux-$cpu"
+tar_dir="$work/$base_name"
 
 for binary in taxbroker taxbroker_server; do
     if [[ "$("$tar_dir/$binary" --version)" == "TaxBrokerReport $version" ]]; then
@@ -334,25 +335,25 @@ mkdir -p "$work/out_deb"
 
 if docker run --rm --network none \
     -e HOST_UID="$uid" -e HOST_GID="$gid" -e VERSION="$version" \
-    -e DEB_ARCH="$deb_arch" -e CPU="$cpu" \
+    -e DEB_ARCH="$deb_arch" -e BASE_NAME="$base_name" \
     -v "$package_dir:/pkg:ro" -v "$fixture_dir:/fixtures:ro" -v "$packaging_dir:/packaging:ro" \
     -v "$work/out_deb:/out" \
     "$ubuntu_image" bash -c '
         set -euo pipefail
         trap "chown -R $HOST_UID:$HOST_GID /out" EXIT
 
-        [ "$(dpkg-deb -f /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb Package)" = "taxbroker" ]
-        [ "$(dpkg-deb -f /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb Version)" = "$VERSION" ]
-        [ "$(dpkg-deb -f /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb Architecture)" = "$DEB_ARCH" ]
-        dpkg-deb -f /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb Maintainer | grep -q "tax.brokerage.report@gmail.com"
+        [ "$(dpkg-deb -f /pkg/${BASE_NAME}.deb Package)" = "taxbroker" ]
+        [ "$(dpkg-deb -f /pkg/${BASE_NAME}.deb Version)" = "$VERSION" ]
+        [ "$(dpkg-deb -f /pkg/${BASE_NAME}.deb Architecture)" = "$DEB_ARCH" ]
+        dpkg-deb -f /pkg/${BASE_NAME}.deb Maintainer | grep -q "tax.brokerage.report@gmail.com"
 
         # The nine files of the package (the folders are not counted), two of them links.
-        dpkg-deb -c /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb | awk "{print \$1, \$NF}" | grep -v "^d" | \
+        dpkg-deb -c /pkg/${BASE_NAME}.deb | awk "{print \$1, \$NF}" | grep -v "^d" | \
             sed "s#^\(.\)[^ ]* #\1 #" | sort > /tmp/files.txt
         test "$(wc -l < /tmp/files.txt)" -eq 9
         test "$(grep -c "^l " /tmp/files.txt)" -eq 2
 
-        dpkg -i /pkg/taxbroker_${VERSION}_${DEB_ARCH}.deb > /dev/null
+        dpkg -i /pkg/${BASE_NAME}.deb > /dev/null
         [ "$(taxbroker --version)" = "TaxBrokerReport $VERSION" ]
         [ "$(taxbroker_server --version)" = "TaxBrokerReport $VERSION" ]
         taxbroker report --year 2024 --taxpayer /fixtures/taxpayer.json --out /out \
@@ -381,14 +382,14 @@ mkdir -p "$work/out_appimage"
 
 if docker run --rm --network none \
     -e HOST_UID="$uid" -e HOST_GID="$gid" -e VERSION="$version" \
-    -e DEB_ARCH="$deb_arch" -e CPU="$cpu" \
+    -e BASE_NAME="$base_name" \
     -e APPIMAGE_EXTRACT_AND_RUN=1 \
     -v "$package_dir:/pkg:ro" -v "$fixture_dir:/fixtures:ro" -v "$work/out_appimage:/out" \
     "$ubuntu_image" bash -c '
         set -euo pipefail
         trap "chown -R $HOST_UID:$HOST_GID /out" EXIT
 
-        appimage="/pkg/TaxBrokerReport-${VERSION}-${CPU}.AppImage"
+        appimage="/pkg/${BASE_NAME}.AppImage"
 
         [ "$("$appimage" --version)" = "TaxBrokerReport $VERSION" ]
         "$appimage" report --year 2024 --taxpayer /fixtures/taxpayer.json --out /out \

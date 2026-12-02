@@ -35,9 +35,11 @@ jobs:
   # checked, the package (a zip, two dmg files) is made, started and uploaded with its SHA256SUMS.
   # The real frontend is embedded: the job `frontend` builds it with the Docker stage
   # `frontend-dist` (the one the Linux build uses), so the runners need no Node. A pull request
-  # that changes only docs/ or Markdown files skips them (a frontend/ change runs them: the
-  # packages embed the frontend). They build without the vcpkg cache, so the packages come from
-  # the libraries of this run. The Linux jobs (`linux`) are at the end of the file.
+  # that changes only docs/ or Markdown files skips every step of them, but the jobs still run,
+  # so each platform reports under its own name, as the ruleset requires (a skipped matrix job
+  # reports once under the unexpanded name). A frontend/ change runs them, because the packages
+  # embed the frontend. They build without the vcpkg cache, so the packages come from the
+  # libraries of this run. The Linux jobs (`linux`) are at the end of the file.
   changes:
     name: Check for related changes
     runs-on: ubuntu-latest
@@ -113,7 +115,10 @@ jobs:
   native:
     # Keep these names stable: a ruleset names them as required checks.
     name: Production image (${{ matrix.name }})
-    needs: frontend
+    needs: [changes, frontend]
+    # The matrix always starts, so each platform reports under its own name (a ruleset requires
+    # them) even when `frontend` was skipped; the steps then skip themselves.
+    if: ${{ !cancelled() && (needs.changes.outputs.run == 'false' || needs.frontend.result == 'success') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
@@ -150,11 +155,13 @@ jobs:
 
     steps:
       - name: Checkout repository
+        if: needs.changes.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Download the frontend files
+        if: needs.changes.outputs.run == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: frontend-dist
@@ -162,6 +169,7 @@ jobs:
 
       # The packages are built from the libraries of this run, never from a cache.
       - name: Set up vcpkg
+        if: needs.changes.outputs.run == 'true'
         id: vcpkg
         uses: ./.github/actions/vcpkg-setup
         with:
@@ -169,6 +177,7 @@ jobs:
           cache: "false"
 
       - name: Configure (Release)
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         env:
           VCPKG_ROOT_DIR: ${{ steps.vcpkg.outputs.root }}
@@ -207,6 +216,7 @@ jobs:
       # A plain --parallel is an unlimited make -j on macOS: all compiles start at once and the
       # runner runs out of memory.
       - name: Build
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         timeout-minutes: 45
         run: |
@@ -224,12 +234,14 @@ jobs:
       # The tests run on the Release build that is packaged: the optimized code, the hardened
       # standard library and the real frontend.
       - name: Run the unit tests
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           ctest --test-dir build/package -C Release -L '^unit$' --output-on-failure \
               --no-tests=error --timeout "$CTEST_TIMEOUT"
 
       - name: Run the boundary tests
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           ctest --test-dir build/package -C Release -L '^boundary$' --output-on-failure \
@@ -238,13 +250,14 @@ jobs:
       # The integration tests include the parse mode tests and the real `taxbroker` on the synthetic
       # fixture; the server suites are Linux only (see the `native` job).
       - name: Run the integration tests
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           ctest --test-dir build/package -C Release -L '^integration$' --output-on-failure \
               --no-tests=error --timeout "$CTEST_TIMEOUT"
 
       - name: Check the hardening of the programs (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.run == 'true' && runner.os == 'Windows'
         shell: bash
         run: |
           vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -278,7 +291,7 @@ jobs:
           exit "$failed"
 
       - name: Check the programs (macOS)
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.run == 'true' && runner.os == 'macOS'
         shell: bash
         run: |
           failed=0
@@ -314,6 +327,7 @@ jobs:
       # No folder of this runner (checkout, build, vcpkg) is written in a program: `__FILE__`, the
       # debug information and the Boost error locations name the places of the build machine.
       - name: Check that no build machine folder is in the programs
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           failed=0
@@ -339,6 +353,7 @@ jobs:
           exit "$failed"
 
       - name: Make the package
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -350,6 +365,7 @@ jobs:
           ls -l build/package-files
 
       - name: Check the package
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           # The zip or the dmg, not the SBOM or the SHA256SUMS file.
@@ -360,16 +376,18 @@ jobs:
       # The SBOM (the libraries inside the programs) goes next to the package, not into it. It is
       # checked against THIRD_PARTY_NOTICES.txt.
       - name: Add and check the SBOM
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
           version="$(sed -n 's/^project(TaxBrokerReport VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
-          cp build/package/taxbroker.cdx.json "build/package-files/taxbroker-$version-$PLATFORM.cdx.json"
-          scripts/check_sbom.sh "build/package-files/taxbroker-$version-$PLATFORM.cdx.json" \
+          cp build/package/taxbroker.cdx.json "build/package-files/TaxBrokerReport-$version-$PLATFORM.sbom.cdx.json"
+          scripts/check_sbom.sh "build/package-files/TaxBrokerReport-$version-$PLATFORM.sbom.cdx.json" \
               THIRD_PARTY_NOTICES.txt "$version"
 
       - name: Write SHA256SUMS
+        if: needs.changes.outputs.run == 'true'
         shell: bash
         run: |
           cd build/package-files
@@ -388,6 +406,7 @@ jobs:
 
       # The upload does not compress: the files are compressed already.
       - name: Upload the package
+        if: needs.changes.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: taxbroker-${{ matrix.platform }}-${{ steps.sums.outputs.short_sha }}
@@ -480,7 +499,7 @@ jobs:
       - name: Check the SBOM
         run: |
           version="$(sed -n 's/^project(TaxBrokerReport VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
-          scripts/check_sbom.sh "build/package/taxbroker-$version-linux-${{ matrix.cpu }}.cdx.json" \
+          scripts/check_sbom.sh "build/package/TaxBrokerReport-$version-linux-${{ matrix.cpu }}.sbom.cdx.json" \
               THIRD_PARTY_NOTICES.txt "$version"
 
       # The browser tests job runs these same binaries (x86-64 only). The tar archive keeps the

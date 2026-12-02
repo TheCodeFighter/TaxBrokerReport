@@ -218,21 +218,22 @@ image is built there, natively; no emulation). After a run it holds exactly thes
 with the version of `CMakeLists.txt` in the names:
 
 ```text
-build/package/taxbroker-2.0.0-linux-x86_64.tar.gz
-build/package/taxbroker_2.0.0_amd64.deb
-build/package/TaxBrokerReport-2.0.0-x86_64.AppImage
-build/package/taxbroker-2.0.0-linux-x86_64.cdx.json
+build/package/TaxBrokerReport-2.0.0-linux-x86_64.tar.gz
+build/package/TaxBrokerReport-2.0.0-linux-x86_64.deb
+build/package/TaxBrokerReport-2.0.0-linux-x86_64.AppImage
+build/package/TaxBrokerReport-2.0.0-linux-x86_64.sbom.cdx.json
 build/package/SHA256SUMS
 ```
 
 On an arm64 computer (for example the `ubuntu-24.04-arm` runner) the names are
-`taxbroker-2.0.0-linux-aarch64.tar.gz`, `taxbroker_2.0.0_arm64.deb` and
-`TaxBrokerReport-2.0.0-aarch64.AppImage`; the AppImage runtime of the matching CPU is downloaded
-(its SHA-256 for each CPU is in the Dockerfile).
+`TaxBrokerReport-2.0.0-linux-aarch64.tar.gz`, `TaxBrokerReport-2.0.0-linux-aarch64.deb`
+and `TaxBrokerReport-2.0.0-linux-aarch64.AppImage`; the AppImage runtime of the matching CPU is
+downloaded (its SHA-256 for each CPU is in the Dockerfile).
 
-To try the result by hand, for example `sudo apt install ./build/package/taxbroker_2.0.0_amd64.deb`
-or `chmod +x build/package/TaxBrokerReport-2.0.0-x86_64.AppImage`, then run it. The script prints
-the folder listing when it ends.
+To try the result by hand, for example
+`sudo apt install ./build/package/TaxBrokerReport-2.0.0-linux-x86_64.deb` or
+`chmod +x build/package/TaxBrokerReport-2.0.0-linux-x86_64.AppImage`, then run it. The script
+prints the folder listing when it ends.
 
 - **Contents.** The tar.gz is one folder (`taxbroker`, `taxbroker_server`, `LICENSE`,
   `THIRD_PARTY_NOTICES.txt`, `README.txt`). The `.deb` puts the programs, the licence files and
@@ -345,7 +346,7 @@ the folder listing when it ends.
   version and the platform, so it is reproducible and the attestation action accepts it):
   the libraries with versions, licences and hashes, and the musl and GCC runtime (Linux) or the
   static Microsoft runtime (Windows). It ships next to each package as
-  `taxbroker-<version>-<platform>.cdx.json` and is in that platform's `SHA256SUMS`.
+  `TaxBrokerReport-<version>-<platform>.sbom.cdx.json` and is in that platform's `SHA256SUMS`.
   `scripts/check_sbom.sh` (needs `jq`; tested by `tests/scripts/sbom_check_test.sh`) runs in every
   `Production` job and compares the SBOM with `THIRD_PARTY_NOTICES.txt`, so a changed library
   version must be changed in the notices, the CMake variable and the script's table together. On

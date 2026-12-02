@@ -65,12 +65,12 @@ number, for example `2.0.0`.
 | **Windows** 10 (1903 or newer) or 11, 64-bit | Any recent PC | `TaxBrokerReport-<version>-windows-x86_64.zip` |
 | **Mac with Apple silicon** | Apple menu → "About This Mac" shows "Chip: Apple M1" (or M2, M3, M4) | `TaxBrokerReport-<version>-macos-arm64.dmg` |
 | **Mac with an Intel chip** | "About This Mac" shows "Processor: Intel" | `TaxBrokerReport-<version>-macos-x86_64.dmg` |
-| **Linux, Debian or Ubuntu**, Intel or AMD | `uname -m` prints `x86_64` | `taxbroker_<version>_amd64.deb` |
-| **Linux, Debian or Ubuntu**, ARM (for example Raspberry Pi 4 or newer) | `uname -m` prints `aarch64` | `taxbroker_<version>_arm64.deb` |
-| **Other Linux**, Intel or AMD | `uname -m` prints `x86_64` | `TaxBrokerReport-<version>-x86_64.AppImage` or `taxbroker-<version>-linux-x86_64.tar.gz` |
-| **Other Linux**, ARM | `uname -m` prints `aarch64` | `TaxBrokerReport-<version>-aarch64.AppImage` or `taxbroker-<version>-linux-aarch64.tar.gz` |
+| **Linux, Debian or Ubuntu**, Intel or AMD | `uname -m` prints `x86_64` | `TaxBrokerReport-<version>-linux-x86_64.deb` |
+| **Linux, Debian or Ubuntu**, ARM (for example Raspberry Pi 4 or newer) | `uname -m` prints `aarch64` | `TaxBrokerReport-<version>-linux-aarch64.deb` |
+| **Other Linux**, Intel or AMD | `uname -m` prints `x86_64` | `TaxBrokerReport-<version>-linux-x86_64.AppImage` or `TaxBrokerReport-<version>-linux-x86_64.tar.gz` |
+| **Other Linux**, ARM | `uname -m` prints `aarch64` | `TaxBrokerReport-<version>-linux-aarch64.AppImage` or `TaxBrokerReport-<version>-linux-aarch64.tar.gz` |
 
-Also download `SHA256SUMS` to check the file. The `.cdx.json` files are lists of the libraries
+Also download `SHA256SUMS` to check the file. The `.sbom.cdx.json` files are lists of the libraries
 inside the programs; you do not need them.
 
 None of the packages are signed yet, so Windows and macOS may warn you when you open the app (see
