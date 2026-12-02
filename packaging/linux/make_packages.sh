@@ -29,7 +29,8 @@ if [[ "$("$input/taxbroker_server" --version)" != "$version_line" ]]; then
 fi
 
 # The CPU of the package is the CPU of the container (the binaries were built on it): the names
-# follow the tar and AppImage convention (x86_64, aarch64) and the Debian one (amd64, arm64).
+# follow the release convention (x86_64, aarch64); only the Debian control file needs its own
+# names (amd64, arm64).
 case "$(uname -m)" in
     x86_64)
         cpu="x86_64"
@@ -45,10 +46,11 @@ case "$(uname -m)" in
         ;;
 esac
 
-tar_name="taxbroker-$version-linux-$cpu.tar.gz"
-deb_name="taxbroker_${version}_${deb_arch}.deb"
-appimage_name="TaxBrokerReport-$version-$cpu.AppImage"
-sbom_name="taxbroker-$version-linux-$cpu.cdx.json"
+base_name="TaxBrokerReport-$version-linux-$cpu"
+tar_name="$base_name.tar.gz"
+deb_name="$base_name.deb"
+appimage_name="$base_name.AppImage"
+sbom_name="$base_name.sbom.cdx.json"
 
 # Sets the time of everything under a folder to the source date (the folder too).
 set_times() {
@@ -65,7 +67,7 @@ magick "$input/icon.jpg" -resize 256x256 -background none -gravity center -exten
 mkdir -p "$output"
 
 # ---- 1. tar.gz: one folder to unpack and run
-folder="taxbroker-$version-linux-$cpu"
+folder="$base_name"
 mkdir -p "$work/tar/$folder"
 install -m 0755 "$input/taxbroker" "$input/taxbroker_server" "$work/tar/$folder/"
 install -m 0644 "$input/LICENSE" "$input/THIRD_PARTY_NOTICES.txt" "$work/tar/$folder/"

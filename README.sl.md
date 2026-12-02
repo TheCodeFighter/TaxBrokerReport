@@ -64,13 +64,13 @@ angleščini) pa našteje, kaj program podpira in kakšne so znane omejitve. V i
 | **Windows** 10 (1903 ali novejši) ali 11, 64-bitni | Vsak novejši računalnik | `TaxBrokerReport-<različica>-windows-x86_64.zip` |
 | **Mac z Apple silicon** | Meni Apple → »O tem Macu« pokaže »Čip: Apple M1« (ali M2, M3, M4) | `TaxBrokerReport-<različica>-macos-arm64.dmg` |
 | **Mac z Intelovim čipom** | »O tem Macu« pokaže »Procesor: Intel« | `TaxBrokerReport-<različica>-macos-x86_64.dmg` |
-| **Linux, Debian ali Ubuntu**, Intel ali AMD | `uname -m` izpiše `x86_64` | `taxbroker_<različica>_amd64.deb` |
-| **Linux, Debian ali Ubuntu**, ARM (na primer Raspberry Pi 4 ali novejši) | `uname -m` izpiše `aarch64` | `taxbroker_<različica>_arm64.deb` |
-| **Drug Linux**, Intel ali AMD | `uname -m` izpiše `x86_64` | `TaxBrokerReport-<različica>-x86_64.AppImage` ali `taxbroker-<različica>-linux-x86_64.tar.gz` |
-| **Drug Linux**, ARM | `uname -m` izpiše `aarch64` | `TaxBrokerReport-<različica>-aarch64.AppImage` ali `taxbroker-<različica>-linux-aarch64.tar.gz` |
+| **Linux, Debian ali Ubuntu**, Intel ali AMD | `uname -m` izpiše `x86_64` | `TaxBrokerReport-<različica>-linux-x86_64.deb` |
+| **Linux, Debian ali Ubuntu**, ARM (na primer Raspberry Pi 4 ali novejši) | `uname -m` izpiše `aarch64` | `TaxBrokerReport-<različica>-linux-aarch64.deb` |
+| **Drug Linux**, Intel ali AMD | `uname -m` izpiše `x86_64` | `TaxBrokerReport-<različica>-linux-x86_64.AppImage` ali `TaxBrokerReport-<različica>-linux-x86_64.tar.gz` |
+| **Drug Linux**, ARM | `uname -m` izpiše `aarch64` | `TaxBrokerReport-<različica>-linux-aarch64.AppImage` ali `TaxBrokerReport-<različica>-linux-aarch64.tar.gz` |
 
-Za preverjanje datoteke prenesite tudi `SHA256SUMS`. Datoteke `.cdx.json` so seznami knjižnic v
-programih; ne potrebujete jih.
+Za preverjanje datoteke prenesite tudi `SHA256SUMS`. Datoteke `.sbom.cdx.json` so seznami knjižnic
+v programih; ne potrebujete jih.
 
 Noben paket še ni podpisan, zato lahko Windows in macOS ob zagonu aplikacije prikažeta opozorilo
 (glejte [code_signing.md](docs/developer/development/code_signing.md), angleško). Koraki za vsak

@@ -12,15 +12,15 @@ Usage: package.sh
   Makes the Linux packages in build/package (the folder is emptied first) for the CPU of this
   computer; the image is built here, so the binaries are of this CPU:
 
-    x86_64:   taxbroker-<version>-linux-x86_64.tar.gz
-              taxbroker_<version>_amd64.deb
-              TaxBrokerReport-<version>-x86_64.AppImage
-    aarch64:  taxbroker-<version>-linux-aarch64.tar.gz
-              taxbroker_<version>_arm64.deb
-              TaxBrokerReport-<version>-aarch64.AppImage
+    x86_64:   TaxBrokerReport-<version>-linux-x86_64.tar.gz
+              TaxBrokerReport-<version>-linux-x86_64.deb
+              TaxBrokerReport-<version>-linux-x86_64.AppImage
+    aarch64:  TaxBrokerReport-<version>-linux-aarch64.tar.gz
+              TaxBrokerReport-<version>-linux-aarch64.deb
+              TaxBrokerReport-<version>-linux-aarch64.AppImage
 
-    and the SBOM of the CPU (taxbroker-<version>-linux-<cpu>.cdx.json: the libraries inside the
-    programs) and SHA256SUMS
+    and the SBOM of the CPU (TaxBrokerReport-<version>-linux-<cpu>.sbom.cdx.json: the libraries
+    inside the programs) and SHA256SUMS
 
   The static binaries come from the production image (the builder stage of docker/Dockerfile),
   so a source change builds the whole application again; run it after scripts/build.sh prod to

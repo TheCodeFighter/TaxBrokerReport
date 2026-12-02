@@ -44,16 +44,16 @@ minutes without use.
 The packages are three files of the same build for each CPU. The programs are static and need no
 libraries. Check the files first:
 `sha256sum -c SHA256SUMS`. `uname -m` prints `x86_64` (Intel and AMD, the usual PC) or `aarch64`
-(ARM, for example a Raspberry Pi 4 or newer). Take the files with that word in the name; the `.deb`
-calls them `amd64` and `arm64`. The examples use `x86_64`.
+(ARM, for example a Raspberry Pi 4 or newer). Take the files with that word in the name. The
+examples use `x86_64`.
 
-- **tar.gz:** `tar -xzf taxbroker-2.0.0-linux-x86_64.tar.gz`, then `./taxbroker_server` in the
+- **tar.gz:** `tar -xzf TaxBrokerReport-2.0.0-linux-x86_64.tar.gz`, then `./taxbroker_server` in the
   new folder.
-- **deb (Debian, Ubuntu):** `sudo apt install ./taxbroker_2.0.0_amd64.deb` (`_arm64.deb` on
-  ARM). It adds TaxBrokerReport to the application menu and the commands `taxbroker` and
-  `taxbroker_server`.
-- **AppImage:** `chmod +x TaxBrokerReport-2.0.0-x86_64.AppImage`, then a double click, or run it.
-  With arguments it runs the command line. It needs FUSE 2 (the `libfuse2` package) on some
+- **deb (Debian, Ubuntu):** `sudo apt install ./TaxBrokerReport-2.0.0-linux-x86_64.deb`
+  (`-linux-aarch64.deb` on ARM). It adds TaxBrokerReport to the application menu and the
+  commands `taxbroker` and `taxbroker_server`.
+- **AppImage:** `chmod +x TaxBrokerReport-2.0.0-linux-x86_64.AppImage`, then a double click, or
+  run it. With arguments it runs the command line. It needs FUSE 2 (the `libfuse2` package) on some
   systems; `APPIMAGE_EXTRACT_AND_RUN=1` runs it without FUSE.
 
 Start it from the application menu (deb), with a double click (AppImage) or with `taxbroker_server`
@@ -117,9 +117,9 @@ To remove it, drag TaxBrokerReport to the Trash and, if you no longer need it, d
 
 ### Check where a file comes from
 
-Every file of a release (the packages and the `.cdx.json` files) is attested by GitHub Actions of
-this repository: it was built from the tagged commit, not on a personal computer. With the
-[GitHub CLI](https://cli.github.com) installed:
+Every file of a release (the packages and the `.sbom.cdx.json` files) is attested by GitHub
+Actions of this repository: it was built from the tagged commit, not on a personal computer.
+With the [GitHub CLI](https://cli.github.com) installed:
 
 ```sh
 gh attestation verify TaxBrokerReport-2.0.0-windows-x86_64.zip --repo TheCodeFighter/TaxBrokerReport
@@ -127,8 +127,8 @@ gh attestation verify TaxBrokerReport-2.0.0-windows-x86_64.zip --repo TheCodeFig
 
 A passing check prints `Verification succeeded!` and the workflow that built the file. Only files
 of a published release have an attestation; a file of a CI run has none. Next to each platform's
-packages is an SBOM, `taxbroker-<version>-<platform>.cdx.json` (CycloneDX): the list of the
-libraries inside the programs with their versions. It is attested too: check it with
+packages is an SBOM, `TaxBrokerReport-<version>-<platform>.sbom.cdx.json` (CycloneDX): the list
+of the libraries inside the programs with their versions. It is attested too: check it with
 `gh attestation verify <file> --repo TheCodeFighter/TaxBrokerReport --predicate-type https://cyclonedx.org/bom`.
 
 ## Run a report
