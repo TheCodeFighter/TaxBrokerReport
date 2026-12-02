@@ -51,7 +51,8 @@ in [verification.md](docs/developer/finance/verification.md).
 
 ## Download
 
-Find the files on the [releases page](https://github.com/TheCodeFighter/TaxBrokerReport/releases).
+Download the [latest release](https://github.com/TheCodeFighter/TaxBrokerReport/releases/tag/v2.0.0)
+([all releases](https://github.com/TheCodeFighter/TaxBrokerReport/releases)).
 Version 2.0.0 is a **pre-release** (a beta), so the page does not mark it **Latest**. Each release
 has its notes, and [CHANGELOG.md](CHANGELOG.md) ([CHANGELOG.sl.md](CHANGELOG.sl.md) in Slovenian)
 lists what the program supports and its known limits. In the file names `<version>` is the version
