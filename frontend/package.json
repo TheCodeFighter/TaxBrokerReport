@@ -11,7 +11,7 @@
     "test:e2e": "vitest run -c vitest.e2e.config.ts"
   },
   "dependencies": {
-    "preact": "10.29.8"
+    "preact": "11.2.0"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
