@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -82,7 +83,7 @@ TEST(TaxEstimateCapital, FiveToTenYearsIsTaxedAt20Percent) {
 
 TEST(TaxEstimateCapital, LossOffsetsTheGainOfTheSameBracket) {
     // ISIN 1: gain 475.00 (under 5 years). ISIN 2: buy 10 at 100.00 on 2023-01-10, sell 10 at
-    // 80.00 on 2024-04-02: 800.00 - 1,000.00 - 10.00 - 8.00 = loss 218.00.
+    // 80.00 on 2024-04-02: 800.00 - 1,000.00 = loss 200.00 (a loss has no normalized costs).
     const CapitalGainsReportKDVP report{
         .mLists = {
             {.mIsin = "US0000000001",
@@ -105,8 +106,8 @@ TEST(TaxEstimateCapital, LossOffsetsTheGainOfTheSameBracket) {
     const TaxEstimate estimate = estimateCapitalOnly(2024, report);
 
     ASSERT_EQ(estimate.mForms.size(), 1U);
-    // Base 475.00 - 218.00 = 257.00, 25 % = 64.25.
-    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{642'500});
+    // Base 475.00 - 200.00 = 275.00, 25 % = 68.75.
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{687'500});
 }
 
 TEST(TaxEstimateCapital, BlockedLossIsIgnored) {
@@ -139,7 +140,7 @@ TEST(TaxEstimateCapital, BlockedLossIsIgnored) {
 
 TEST(TaxEstimateCapital, LossIsSplitInProportionToTheGainsOfEachBracket) {
     // ISIN 1: gain 475.00 at 25 %. ISIN 2: buy 10 at 100.00 on 2017-01-10, sell 10 at 150.00 on
-    // 2024-02-01: gain 475.00 at 20 %. ISIN 3: loss 218.00 (as in the test above).
+    // 2024-02-01: gain 475.00 at 20 %. ISIN 3: loss 200.00 (as in the test above).
     const CapitalGainsReportKDVP report{
         .mLists = {
             {.mIsin = "US0000000001",
@@ -168,17 +169,17 @@ TEST(TaxEstimateCapital, LossIsSplitInProportionToTheGainsOfEachBracket) {
     const TaxEstimate estimate = estimateCapitalOnly(2024, report);
 
     ASSERT_EQ(estimate.mForms.size(), 1U);
-    // Each gain is half of 950.00, so each gets 109.00 of the loss: 366.00 x 25 % + 366.00 x 20 %
-    // = 91.50 + 73.20 = 164.70.
-    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{1'647'000});
+    // Each gain is half of 950.00, so each gets 100.00 of the loss: 375.00 x 25 % + 375.00 x 20 %
+    // = 93.75 + 75.00 = 168.75.
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{1'687'500});
 }
 
 TEST(TaxEstimateCapital, UnevenGainsShareTheLossInTheirProportion) {
     // ISIN 1: gain 475.00 at 25 %.
     // ISIN 2: buy 5 at 100.00 on 2014-03-03, sell 5 at 150.00 on 2024-03-04 (10 to 15 years):
     //   742.50 - 505.00 = gain 237.50 at 15 %.
-    // ISIN 3: buy 1 at 195.00 on 2023-01-10, sell 1 at 55.00 on 2024-04-02:
-    //   54.45 - 196.95 = loss 142.50.
+    // ISIN 3: buy 1 at 200.00 on 2023-01-10, sell 1 at 57.50 on 2024-04-02:
+    //   57.50 - 200.00 = loss 142.50.
     const CapitalGainsReportKDVP report{
         .mLists = {
             {.mIsin = "US0000000001",
@@ -198,10 +199,10 @@ TEST(TaxEstimateCapital, UnevenGainsShareTheLossInTheirProportion) {
             {.mIsin = "US0000000003",
              .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2023-01-10"),
                                                   .mUnits = 1 * UNITS_SCALE,
-                                                  .mUnitPrice = 195 * UNIT_PRICE_SCALE}},
+                                                  .mUnitPrice = 200 * UNIT_PRICE_SCALE}},
                        {.mEntry = KdvpSaleRow{.mDate = day("2024-04-02"),
                                               .mUnits = 1 * UNITS_SCALE,
-                                              .mUnitPrice = 55 * UNIT_PRICE_SCALE}}}},
+                                              .mUnitPrice = 5'750'000'000}}}}, // 57.50
         }};
 
     const TaxEstimate estimate = estimateCapitalOnly(2024, report);
@@ -214,7 +215,7 @@ TEST(TaxEstimateCapital, UnevenGainsShareTheLossInTheirProportion) {
 
 TEST(TaxEstimateCapital, LossLargerThanTheGainsLeavesNoTax) {
     // ISIN 1: gain 475.00. ISIN 2: buy 10 at 100.00 on 2023-01-10, sell 10 at 40.00 on 2024-04-02:
-    // 396.00 - 1,010.00 = loss 614.00.
+    // 400.00 - 1,000.00 = loss 600.00.
     const CapitalGainsReportKDVP report{
         .mLists = {
             {.mIsin = "US0000000001",
@@ -242,7 +243,7 @@ TEST(TaxEstimateCapital, LossLargerThanTheGainsLeavesNoTax) {
 }
 
 TEST(TaxEstimateCapital, OnlyLossesLeaveNoTax) {
-    // Buy 10 at 100.00 on 2023-01-10, sell 10 at 80.00 on 2024-04-02: loss 218.00, no gain.
+    // Buy 10 at 100.00 on 2023-01-10, sell 10 at 80.00 on 2024-04-02: loss 200.00, no gain.
     const CapitalGainsReportKDVP report{
         .mLists = {{
             .mIsin = "US0000000001",
@@ -332,8 +333,8 @@ TEST(TaxEstimateCapital, SaleTakesUnitsFromTheOldestPurchaseRowsFirst) {
 TEST(TaxEstimateCapital, TwoSalesUseTheOpenUnitsInOrder) {
     // Buy 10 at 100.00 on 2020-03-02. Sell 4 at 150.00 on 2024-03-04 and 6 at 90.00 on
     // 2024-05-06 (the second sale uses the 6 units that are left).
-    // Sale 1: 594.00 - 404.00 = gain 190.00. Sale 2: 534.60 - 606.00 = loss 71.40.
-    // Base 190.00 - 71.40 = 118.60, 25 % = 29.65.
+    // Sale 1: 600.00 - 400.00 - 6.00 - 4.00 = gain 190.00. Sale 2: 540.00 - 600.00 = loss 60.00.
+    // Base 190.00 - 60.00 = 130.00, 25 % = 32.50.
     const CapitalGainsReportKDVP report{
         .mLists = {{
             .mIsin = "US0000000001",
@@ -351,7 +352,115 @@ TEST(TaxEstimateCapital, TwoSalesUseTheOpenUnitsInOrder) {
     const TaxEstimate estimate = estimateCapitalOnly(2024, report);
 
     ASSERT_EQ(estimate.mForms.size(), 1U);
-    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{296'500}); // EUR 29.65
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{325'000}); // EUR 32.50
+}
+
+TEST(TaxEstimateCapital, SmallGainIsLoweredToZeroAndIsNoLoss) {
+    // ISIN 1: buy 10 at 100.00 on 2023-01-10, sell 10 at 150.00 on 2025-03-12: gain 475.00.
+    // ISIN 2: buy 10 at 100.00 on 2025-01-07, sell 10 at 101.00 on 2025-03-12: the difference
+    // 10.00 is below the costs 10.10 + 10.00, which lower it only to 0, not to a loss of 10.10.
+    const CapitalGainsReportKDVP report{
+        .mLists = {
+            {.mIsin = "US0000000001",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2023-01-10"),
+                                                  .mUnits = 10 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                              .mUnits = 10 * UNITS_SCALE,
+                                              .mUnitPrice = 150 * UNIT_PRICE_SCALE}}}},
+            {.mIsin = "US0000000002",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                  .mUnits = 10 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                              .mUnits = 10 * UNITS_SCALE,
+                                              .mUnitPrice = 101 * UNIT_PRICE_SCALE,
+                                              .mLossRule = KdvpLossRule::NotBlocked}}}},
+        }};
+
+    const TaxEstimate estimate = estimateCapitalOnly(2025, report);
+
+    ASSERT_EQ(estimate.mForms.size(), 1U);
+    // Only the gain of ISIN 1: 475.00 x 25 % = 118.75.
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{1'187'500});
+}
+
+TEST(TaxEstimateCapital, GainAboveTheCostsKeepsTheRest) {
+    // Buy 20 at 100.00 on 2025-01-07, sell 20 at 103.00 on 2025-03-12:
+    // 2,060.00 - 2,000.00 - 20.60 - 20.00 = gain 19.40, 25 % = 4.85.
+    const CapitalGainsReportKDVP report{
+        .mLists = {{
+            .mIsin = "US0000000001",
+            .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                 .mUnits = 20 * UNITS_SCALE,
+                                                 .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                      {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                             .mUnits = 20 * UNITS_SCALE,
+                                             .mUnitPrice = 103 * UNIT_PRICE_SCALE}}},
+        }}};
+
+    const TaxEstimate estimate = estimateCapitalOnly(2025, report);
+
+    ASSERT_EQ(estimate.mForms.size(), 1U);
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{48'500}); // EUR 4.85
+    EXPECT_TRUE(estimate.mForms[0].mNotAssessed);
+}
+
+TEST(TaxEstimateCapital, LossOfASaleBefore2020IncludesTheNormalizedCosts) {
+    // Until 2019 the costs were added to the purchase value and taken from the sale value, also
+    // for a loss. ISIN 1: buy 10 at 100.00 on 2017-01-10, sell 10 at 150.00 on 2019-03-01:
+    // 1,485.00 - 1,010.00 = gain 475.00. ISIN 2: buy 10 at 100.00 on 2018-01-10, sell 10 at 90.00
+    // on 2019-04-01: 891.00 - 1,010.00 = loss 119.00 (100.00 from 2020 on).
+    const CapitalGainsReportKDVP report{
+        .mLists = {
+            {.mIsin = "US0000000001",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2017-01-10"),
+                                                  .mUnits = 10 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2019-03-01"),
+                                              .mUnits = 10 * UNITS_SCALE,
+                                              .mUnitPrice = 150 * UNIT_PRICE_SCALE}}}},
+            {.mIsin = "US0000000002",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2018-01-10"),
+                                                  .mUnits = 10 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2019-04-01"),
+                                              .mUnits = 10 * UNITS_SCALE,
+                                              .mUnitPrice = 90 * UNIT_PRICE_SCALE,
+                                              .mLossRule = KdvpLossRule::NotBlocked}}}},
+        }};
+
+    const TaxEstimate estimate = estimateCapitalOnly(2019, report);
+
+    ASSERT_EQ(estimate.mForms.size(), 1U);
+    // Base 475.00 - 119.00 = 356.00, 25 % = 89.00.
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{890'000});
+}
+
+TEST(TaxEstimateCapital, CostsNeitherMakeNorIncreaseALoss) {
+    // The rows of issue 435, each bought on 2025-01-07 at 100.00 and sold on 2025-03-12.
+    // At 300.00: 200.00 - 3.00 - 1.00 = gain 196.00. At 101.00: gain 0 (the costs 2.01 are
+    // capped at the difference 1.00). At 95.00: loss 5.00, without costs.
+    const auto list = [](std::string_view aIsin, UnitPrice aSalePrice) {
+        return KdvpInventoryList{
+            .mIsin = std::string{aIsin},
+            .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                 .mUnits = 1 * UNITS_SCALE,
+                                                 .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                      {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                             .mUnits = 1 * UNITS_SCALE,
+                                             .mUnitPrice = aSalePrice,
+                                             .mLossRule = KdvpLossRule::NotBlocked}}}};
+    };
+    const CapitalGainsReportKDVP report{.mLists = {list("US0378331005", 300 * UNIT_PRICE_SCALE),
+                                                   list("US5949181045", 101 * UNIT_PRICE_SCALE),
+                                                   list("US02079K3059", 95 * UNIT_PRICE_SCALE)}};
+
+    const TaxEstimate estimate = estimateCapitalOnly(2025, report);
+
+    ASSERT_EQ(estimate.mForms.size(), 1U);
+    // Base 196.00 - 5.00 = 191.00, 25 % = 47.75 (the old formula gave 47.01).
+    EXPECT_EQ(estimate.mForms[0].mTax, std::optional<Money>{477'500});
 }
 
 TEST(TaxEstimateCapital, SaleOnTheFifthAnniversaryIsStillUnderFiveYears) {

@@ -158,7 +158,7 @@ as "probably no tax to pay" and counts 0 in the total.
 
 | Year | Doh-KDVP | Doh-Div | Doh-DHO | Doh-Obr | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 2022 | 41.77 | 16.11 | no data | 21.41 | 79.29 |
+| 2022 | 43.02 | 16.11 | no data | 21.41 | 80.54 |
 | 2023 | 28.23 | 15.36 | 0.00 | 31.40 | 74.99 |
 | 2024 | 99.74 | 8.19 (not assessed) | no data | 12.20 | 111.94 |
 | 2025 | 166.82 | 22.82 | 35.00 | 12.93 | 237.57 |
