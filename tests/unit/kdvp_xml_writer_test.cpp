@@ -1658,7 +1658,7 @@ TEST(KdvpXmlWriterTest, EverySaleRowHasF10AndPurchaseRowsHaveNone) {
 }
 
 TEST(KdvpXmlWriterTest, EligibleAndBlockedPartsOfOneSaleAreTwoSaleRows) {
-    // One loss-making sale of 10 units: the loss rule (#220) lets 6 units reduce gains and blocks
+    // One loss-making sale of 10 units: the 30-day loss rule lets 6 units reduce gains and blocks
     // 4. Both rows share the source sale. The writer writes them as two rows with the model's F8,
     // and merges or recalculates nothing.
     const ReportMetadata metadata{

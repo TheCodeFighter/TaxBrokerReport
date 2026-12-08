@@ -668,7 +668,7 @@ TEST(DecisionSessionTest, AReusedRequestIdDoesNotAuthorizeANewQuestion) {
 
 TEST(DecisionSessionTest, AChangedFailedListNeedsANewAnswer) {
     // A stand-in where excluding the bond adds XX0000000003 to the capital list, as a cancelled
-    // loss question can add an ISIN (#220).
+    // loss question can add an ISIN.
     SeenAnswers seenCapital;
     const auto calculation = [&seenCapital](RunDecisions& aDecisions) {
         const auto other = otherInterestQuestion({{
