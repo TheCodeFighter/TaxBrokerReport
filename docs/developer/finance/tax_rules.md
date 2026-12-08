@@ -522,7 +522,7 @@ total of the rows. Examples: [A loss blocked in part](#example-a-loss-blocked-in
 Excluding an ISIN or classified item removes its report rows, not its trades from the loss
 analysis. Because only the same ISIN is a replacement, excluding another ISIN never changes a loss.
 Exclusion neither restores replacement quantities already allocated to an earlier loss nor makes
-unreliable facts usable; the capital exclusion flow (#227) keeps these rules.
+unreliable facts usable; the capital exclusion question keeps these rules.
 
 ### FURS examples
 

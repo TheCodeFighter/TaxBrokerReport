@@ -29,6 +29,13 @@ Follow these branching and commit naming conventions based on the type of work:
 - When generating a commit message, always start the subject with the required prefix and increment from the active branch or work type, for example `TBR-0006: ...`, `TR-0105: ...`, or `IBKR-0001: ...`.
 - Do not generate a plain subject line without the prefix; if the prefix is missing, revise the commit message before finalizing it.
 
+# Tests, data and comments
+
+Follow "Writing tests", "Test data and privacy" and "Pull requests" in `CONTRIBUTING.md`: every
+test input written in full in the test, literal expected values with the arithmetic in a comment,
+helpers for mechanical setup only, made-up ISINs and amounts, and no issue or pull request
+numbers in code, tests, resources or docs.
+
 # Logging constraints (for contributors and AI tools)
 
 - Do not modify logging macros

@@ -7,7 +7,7 @@ All values here are made up. None comes from a real export.
 One USD bond on Trade Republic, from purchase to maturity, with the correction Trade Republic
 made after a maturity was paid out in the wrong currency. The values are synthetic. The columns
 that are filled or blank, the signs, the `category`/`type`/`asset_class` values, the decimal places
-and the row order copy a real export (2026-11-02, #281).
+and the row order copy a real export (checked on 2026-11-02).
 
 | Row | `category` `type` | What it shows |
 | --- | --- | --- |
