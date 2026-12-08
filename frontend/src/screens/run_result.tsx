@@ -53,7 +53,7 @@ interface Props {
 export function RunResultView({ language, shown, catalogue, apiFetch, note, onResult, onStale, onNoRun }: Props) {
   const { result } = shown;
   const counts = countDiagnostics(result);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const placed = useMemo(() => placeDiagnostics(result), [result]);
   const byId = useMemo(() => new Map(result.diagnostics.map((diagnostic) => [diagnostic.id, diagnostic])), [result]);
   const shared = useMemo(() => groupDiagnostics(placed.shared), [placed]);

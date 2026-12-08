@@ -238,8 +238,9 @@ export function RunForm({
             return (
               <label key={spec.key} class="field">
                 <span>{uiText(language, spec.label)}</span>
+                {/* Preact 11 types <input> props per type value; a union-typed type matches none, so cast. */}
                 <input
-                  type={spec.type}
+                  type={spec.type as "text"}
                   value={inputs.taxpayer[spec.key]}
                   inputMode={spec.inputMode}
                   maxLength={spec.maxLength}

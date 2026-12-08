@@ -21,7 +21,7 @@ interface Props {
  * in the page, with the safe choice (Cancel) focused; Escape is Cancel. No browser dialog.
  */
 export function RememberBox({ language, state, hint, notices, onTick, onUntick, onCancel, onConfirm }: Props) {
-  const cancelButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement | null>(null);
   const warningOpen = state === "confirmDelete" || state === "deleting";
 
   useEffect(() => {

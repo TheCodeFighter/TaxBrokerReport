@@ -28,7 +28,7 @@ export function QuitControl({ language, apiFetch, onStopped }: Props) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const cancelButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (asking) {
