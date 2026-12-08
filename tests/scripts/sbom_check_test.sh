@@ -51,7 +51,7 @@ spdlog 1.15.3
 CSV for C++ (csv-parser) 2.5.2
 JSON for Modern C++ (nlohmann/json) 3.12.0
 pugixml 1.16
-Preact 10.29.8
+Preact 11.3.0
 Boost (1.84.0 on Linux, 1.92.0 on Windows and macOS)
 musl libc 1.2.6
 GCC 15.2.0 runtime libraries: GCC Runtime Library Exception 3.1
@@ -75,7 +75,7 @@ cat >"$work/case1.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -95,7 +95,7 @@ cat >"$work/case2.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.92.0"},
-  {"name":"Preact","version":"10.29.8"}]}
+  {"name":"Preact","version":"11.3.0"}]}
 EOF2
 run_check case2 "$work/case2.json" 2.0.0
 check_equal "2: exit code" 0 "$code"
@@ -112,7 +112,7 @@ cat >"$work/case3.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -131,7 +131,7 @@ cat >"$work/case4.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -149,7 +149,7 @@ cat >"$work/case5.json" <<'EOF2'
   {"name":"csv-parser","version":"2.5.2"},
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -168,7 +168,7 @@ cat >"$work/case6.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.92.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"}]}
 EOF2
 run_check case6 "$work/case6.json" 2.0.0
@@ -186,7 +186,7 @@ cat >"$work/case7.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -211,7 +211,7 @@ cat >"$work/case9.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.92.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -232,7 +232,7 @@ cat >"$work/case10.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -251,7 +251,7 @@ cat >"$work/case11.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2
@@ -270,7 +270,7 @@ cat >"$work/case12.json" <<'EOF2'
   {"name":"nlohmann_json","version":"3.12.0"},
   {"name":"pugixml","version":"1.16"},
   {"name":"Boost","version":"1.84.0"},
-  {"name":"Preact","version":"10.29.8"},
+  {"name":"Preact","version":"11.3.0"},
   {"name":"musl","version":"1.2.6"},
   {"name":"gcc-runtime","version":"15.2.0"}]}
 EOF2

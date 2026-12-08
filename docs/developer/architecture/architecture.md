@@ -1789,7 +1789,7 @@ not 404: the paths cannot be discovered. Every response carries the seven `secur
 
 ### Frontend
 
-`frontend/` is a Preact 10 and TypeScript project built with Vite. It has no business logic: the
+`frontend/` is a Preact 11 and TypeScript project built with Vite. It has no business logic: the
 backend decides every tax fact, status and question, and the frontend only shows them and sends
 the answers. `package.json` names exact versions (no `^`), `package-lock.json` is committed, and
 every install is `npm ci --ignore-scripts`, so no install script of a dependency ever runs.
