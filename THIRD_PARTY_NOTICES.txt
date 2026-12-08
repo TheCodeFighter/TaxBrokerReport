@@ -21,7 +21,7 @@ Which components are in which package:
   - Grisu2 number formatting by Florian Loitsch (inside nlohmann/json), MIT
   - UTF-8 decoder by Björn Hoehrmann (inside nlohmann/json), MIT
 - pugixml 1.16, MIT, https://github.com/zeux/pugixml
-- Preact 10.29.8 (the browser interface, bundled in taxbroker_server), MIT,
+- Preact 11.3.0 (the browser interface, bundled in taxbroker_server), MIT,
   https://github.com/preactjs/preact
 - ib-edavki reference data (payers, relief statements, broker payers; revision
   22220f546378b638c129ffe4bd6f2c9a3139809c), MIT, https://github.com/ib-edavki/ib-edavki
@@ -281,7 +281,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Preact 10.29.8
+Preact 11.3.0
 ================================================================================
 
 The MIT License (MIT)

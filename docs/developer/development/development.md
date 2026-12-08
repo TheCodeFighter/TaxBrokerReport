@@ -111,7 +111,7 @@ Trade Republic scripts, `.json` for a taxpayer file and `.xml` for `dump_ibkr_pa
 
 ## Frontend
 
-The browser interface is in `frontend/` (Preact 10, TypeScript, Vite; the choice and the rules
+The browser interface is in `frontend/` (Preact 11, TypeScript, Vite; the choice and the rules
 are in the "Frontend" section of [architecture.md](../architecture/architecture.md)). Everything runs in the dev
 container, so no Node is needed on the host.
 
