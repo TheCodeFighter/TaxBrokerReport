@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -438,23 +437,36 @@ TEST(TaxEstimateCapital, LossOfASaleBefore2020IncludesTheNormalizedCosts) {
 }
 
 TEST(TaxEstimateCapital, CostsNeitherMakeNorIncreaseALoss) {
-    // The rows of issue 435, each bought on 2025-01-07 at 100.00 and sold on 2025-03-12.
+    // Three ISINs, each bought on 2025-01-07 at 100.00 and sold on 2025-03-12.
     // At 300.00: 200.00 - 3.00 - 1.00 = gain 196.00. At 101.00: gain 0 (the costs 2.01 are
     // capped at the difference 1.00). At 95.00: loss 5.00, without costs.
-    const auto list = [](std::string_view aIsin, UnitPrice aSalePrice) {
-        return KdvpInventoryList{
-            .mIsin = std::string{aIsin},
-            .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
-                                                 .mUnits = 1 * UNITS_SCALE,
-                                                 .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
-                      {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
-                                             .mUnits = 1 * UNITS_SCALE,
-                                             .mUnitPrice = aSalePrice,
-                                             .mLossRule = KdvpLossRule::NotBlocked}}}};
-    };
-    const CapitalGainsReportKDVP report{.mLists = {list("US0378331005", 300 * UNIT_PRICE_SCALE),
-                                                   list("US5949181045", 101 * UNIT_PRICE_SCALE),
-                                                   list("US02079K3059", 95 * UNIT_PRICE_SCALE)}};
+    const CapitalGainsReportKDVP report{
+        .mLists = {
+            {.mIsin = "US0000000001",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                  .mUnits = 1 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                              .mUnits = 1 * UNITS_SCALE,
+                                              .mUnitPrice = 300 * UNIT_PRICE_SCALE,
+                                              .mLossRule = KdvpLossRule::NotBlocked}}}},
+            {.mIsin = "US0000000002",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                  .mUnits = 1 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                              .mUnits = 1 * UNITS_SCALE,
+                                              .mUnitPrice = 101 * UNIT_PRICE_SCALE,
+                                              .mLossRule = KdvpLossRule::NotBlocked}}}},
+            {.mIsin = "US0000000003",
+             .mRows = {{.mEntry = KdvpPurchaseRow{.mDate = day("2025-01-07"),
+                                                  .mUnits = 1 * UNITS_SCALE,
+                                                  .mUnitPrice = 100 * UNIT_PRICE_SCALE}},
+                       {.mEntry = KdvpSaleRow{.mDate = day("2025-03-12"),
+                                              .mUnits = 1 * UNITS_SCALE,
+                                              .mUnitPrice = 95 * UNIT_PRICE_SCALE,
+                                              .mLossRule = KdvpLossRule::NotBlocked}}}},
+        }};
 
     const TaxEstimate estimate = estimateCapitalOnly(2025, report);
 
