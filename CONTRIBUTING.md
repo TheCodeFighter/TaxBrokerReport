@@ -97,4 +97,12 @@ A reader must be able to check each expected value against inputs they can see i
   file format). Issue numbers belong in the pull request text and the commit history. Records of
   evidence, such as which build was imported into eDavki, are the exception.
 
+### Review comments
+
+- Answer every review thread: what you changed (with the commit) or why you did not.
+- The reviewer who opened a thread resolves it once satisfied. Do not resolve a reviewer's
+  thread yourself, except when you applied their suggestion unchanged or they asked you to.
+- You may resolve automated review comments (bots, code scanning) after fixing or answering them.
+- A disagreement stays open until the maintainer decides.
+
 Security vulnerabilities must follow the private process in [SECURITY.md](SECURITY.md).
