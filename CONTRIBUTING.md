@@ -11,6 +11,7 @@ Thank you for helping improve TaxBrokerReport. By participating, you agree to fo
 - Use the epic template for a milestone or large body of work.
 - Use the implementation issue template for focused work and link its parent epic.
 - Discuss large architectural changes before implementation.
+- Assign an issue to yourself when you start working on it, so nobody else takes it too.
 - The earlier Qt application is on the `main-legacy` branch (not in `main`). It is a reference for
   behavior only: nothing here may depend on it.
 
@@ -89,6 +90,7 @@ A reader must be able to check each expected value against inputs they can see i
 ## Pull requests
 
 - Link the related issue or write `N/A` when the change is genuinely standalone.
+- Assign the pull request to yourself, the person doing the work.
 - Add or update tests for behavioral changes.
 - Update documentation when behavior, interfaces, or workflows change.
 - Keep comments compact and use them only where the intent is not clear from the code.
@@ -96,5 +98,13 @@ A reader must be able to check each expected value against inputs they can see i
   resources or docs. State the rule and its reason or source (a law, an official instruction, a
   file format). Issue numbers belong in the pull request text and the commit history. Records of
   evidence, such as which build was imported into eDavki, are the exception.
+
+### Review comments
+
+- Answer every review thread: what you changed (with the commit) or why you did not.
+- The reviewer who opened a thread resolves it once satisfied. Do not resolve a reviewer's
+  thread yourself, except when you applied their suggestion unchanged or they asked you to.
+- You may resolve automated review comments (bots, code scanning) after fixing or answering them.
+- A disagreement stays open until the maintainer decides.
 
 Security vulnerabilities must follow the private process in [SECURITY.md](SECURITY.md).
