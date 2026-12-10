@@ -36,9 +36,12 @@ constexpr std::array<YearRates, 3> kYearRates{{
 
 /// The foreign tax counts up to this share of the gross, in per mille.
 constexpr int kForeignTaxCreditPerMille = 150;
-/// Normalized costs: purchase value x 1.01 and sale value x 0.99.
+/// Normalized costs of a sale before 2020: purchase value x 1.01 and sale value x 0.99, also when
+/// the result is a loss.
 constexpr int kPurchaseFactor = 101; ///< Per 100.
 constexpr int kSaleFactor = 99;      ///< Per 100.
+/// From a sale in this year the costs (1 % of each value) only lower a gain, at most to 0.
+constexpr int kFirstYearCostsOnlyLowerAGain = 2020;
 /// A tax up to this many cents is not assessed.
 constexpr std::int64_t kNotAssessedCents = 1000;
 constexpr Money kMoneyPerCent = MONEY_SCALE / 100;
@@ -131,9 +134,36 @@ struct CapitalSums {
     bool mComplete{true};
 };
 
+/// The gain (positive) or the loss (negative) of a part, times 100.
+WideInteger partResult(const WideInteger& aSaleValue,
+                       const WideInteger& aPurchaseValue,
+                       bool aCostsOnlyLowerAGain) {
+    if (!aCostsOnlyLowerAGain)
+    {
+        // 99 % of the sale value less 101 % of the purchase value.
+        return kSaleFactor * aSaleValue - kPurchaseFactor * aPurchaseValue;
+    }
+
+    const WideInteger difference = 100 * (aSaleValue - aPurchaseValue);
+
+    if (difference <= 0)
+    {
+        // A loss is the actual difference, without costs.
+        return difference;
+    }
+
+    // The costs, 1 % of each value, are at most the positive difference.
+    const WideInteger costs = aSaleValue + aPurchaseValue;
+
+    return difference > costs ? difference - costs : WideInteger{};
+}
+
 /// Takes a sale's units from the oldest open purchases and adds each part's gain or loss.
 void addSaleRow(const KdvpSaleRow& aSale, std::deque<OpenPurchase>& aOpen, CapitalSums& aSums) {
     Units remaining = aSale.mUnits;
+    const bool costsOnlyLowerAGain =
+        std::chrono::year_month_day{std::chrono::sys_days{aSale.mDate}}.year() >=
+        std::chrono::year{kFirstYearCostsOnlyLowerAGain};
 
     while (remaining > 0)
     {
@@ -149,8 +179,7 @@ void addSaleRow(const KdvpSaleRow& aSale, std::deque<OpenPurchase>& aOpen, Capit
         const Units part = std::min(remaining, purchase.mUnits);
         const WideInteger saleValue = WideInteger{part} * WideInteger{aSale.mUnitPrice};
         const WideInteger purchaseValue = WideInteger{part} * WideInteger{purchase.mUnitPrice};
-        // 99 % of the sale value less 101 % of the purchase value, times 100.
-        const WideInteger gain = kSaleFactor * saleValue - kPurchaseFactor * purchaseValue;
+        const WideInteger gain = partResult(saleValue, purchaseValue, costsOnlyLowerAGain);
 
         if (gain > 0)
         {

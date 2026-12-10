@@ -1490,13 +1490,26 @@ sale on the 5th, 10th or 15th anniversary is still in the lower step. The rows o
 holding period are not listed, so they are not in the estimate.
 
 **Doh-KDVP.** The estimate follows the listed rows, not the internal FIFO. A sale row takes its
-units from the purchase rows in FIFO order. For each part:
-gain = sale value x 0.99 - purchase value x 1.01 (the normalized costs, 1 % of each value, which
-FURS applies on its own). The loss of a part (a negative gain) lowers the gains of the year in
-proportion: every gain gets the same share of the total loss, and each lowered gain is taxed at
-the rate of its own holding step. A loss of a sale row with `F10` false (blocked by the 30-day
-rule) does not count. Losses are not carried to another year. The proportional split is the
-answer of the FURS chatbot and is unconfirmed by a written source.
+units from the purchase rows in FIFO order. For each part, FURS applies the normalized costs
+(*normirani stroški*) on its own, by the year of the sale:
+
+- **Sale from 2020.** When sale value - purchase value is positive, the costs are 1 % of the
+  purchase value plus 1 % of the sale value, at most that difference: gain = difference - costs,
+  never below 0. When the difference is 0 or negative, there are no costs and the loss is the
+  difference itself. The costs never make a loss and never increase one. For example, bought at
+  100.00: sold at 103.00, gain 3.00 - 2.03 = 0.97; sold at 101.00, gain 0 (the costs 2.01 are
+  capped at 1.00); sold at 95.00, loss 5.00.
+- **Sale up to 2019.** The purchase value is increased by 1 % and the sale value lowered by 1 %,
+  also when the result is a loss: gain = sale value x 0.99 - purchase value x 1.01. Sold at 95.00
+  after a purchase at 100.00, the loss is 6.95.
+
+Source: the FURS page on the sale of securities ("Normirani stroški", valid until 2019 and from
+2020). The page does not say whether the sale date or the tax year decides; for a sale they are
+the same year. The loss of a part lowers the gains of the year in proportion: every gain gets the
+same share of the total loss, and each lowered gain is taxed at the rate of its own holding step. A
+loss of a sale row with `F10` false (blocked by the 30-day rule) does not count. Losses are not
+carried to another year. The proportional split is the answer of the FURS chatbot and is
+unconfirmed by a written source.
 
 **Doh-Div and Doh-Obr.** Per row: Slovenian tax = rate x gross; foreign tax credit = the foreign tax
 paid, at most 15 % of the gross; tax = Slovenian tax - credit. With a foreign tax of 15 % or more the
@@ -1521,12 +1534,12 @@ Examples for 2024, all at 25 % unless said otherwise (amounts in EUR):
 - One purchase of 10 at 100.00 on 2020-03-02 and a sale of 10 at 150.00 on 2024-06-03: sale 1,500.00,
   purchase 1,000.00, costs 10.00 + 15.00, gain 475.00, tax **118.75**.
 - The same purchase on 2017-01-10 and the sale on 2024-02-01 (5 to 10 years, 20 %): **95.00**.
-- A second ISIN with a loss of 218.00 (10 bought at 100.00, sold at 80.00): the base is 475.00 -
-  218.00, tax **64.25**. If the 30-day rule blocks that loss, the tax stays **118.75**.
-- Gains of 475.00 (25 %) and 475.00 (20 %) and a loss of 218.00: each gain gets 109.00 of the loss,
-  366.00 x 25 % + 366.00 x 20 % = **164.70**.
+- A second ISIN with a loss of 200.00 (10 bought at 100.00, sold at 80.00): the base is 475.00 -
+  200.00, tax **68.75**. If the 30-day rule blocks that loss, the tax stays **118.75**.
+- Gains of 475.00 (25 %) and 475.00 (20 %) and a loss of 200.00: each gain gets 100.00 of the loss,
+  375.00 x 25 % + 375.00 x 20 % = **168.75**.
 - Gains of 475.00 (25 %) and 237.50 (15 %) and a loss of 142.50: the shares are 2/3 and 1/3, the
-  bases are 380.00 and 190.00, tax 95.00 + 28.50 = **123.50**. A loss of 614.00 leaves **0.00**.
+  bases are 380.00 and 190.00, tax 95.00 + 28.50 = **123.50**. A loss of 600.00 leaves **0.00**.
 - A gain of 40.00: tax 10.00, not assessed, counts 0 in the total.
 - Purchases of 5 at 100.00 (2014-03-03) and 5 at 120.00 (2022-03-01), a sale of 10 at 150.00 on
   2024-03-04: 237.50 at 15 % and 136.50 at 25 %, tax 35.625 + 34.125 = **69.75**.
