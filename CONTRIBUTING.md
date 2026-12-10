@@ -11,6 +11,7 @@ Thank you for helping improve TaxBrokerReport. By participating, you agree to fo
 - Use the epic template for a milestone or large body of work.
 - Use the implementation issue template for focused work and link its parent epic.
 - Discuss large architectural changes before implementation.
+- Assign an issue to yourself when you start working on it, so nobody else takes it too.
 - The earlier Qt application is on the `main-legacy` branch (not in `main`). It is a reference for
   behavior only: nothing here may depend on it.
 
@@ -89,6 +90,7 @@ A reader must be able to check each expected value against inputs they can see i
 ## Pull requests
 
 - Link the related issue or write `N/A` when the change is genuinely standalone.
+- Assign the pull request to yourself, the person doing the work.
 - Add or update tests for behavioral changes.
 - Update documentation when behavior, interfaces, or workflows change.
 - Keep comments compact and use them only where the intent is not clear from the code.
