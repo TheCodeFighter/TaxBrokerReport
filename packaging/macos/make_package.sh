@@ -76,7 +76,7 @@ dmg_name="TaxBrokerReport-$version-macos-$cpu.dmg"
 
 # ---- 1. The icon: the project image as a square, then the ten sizes of an iconset.
 square="$work/square.png"
-sips -s format png "$repo_root/docs/assets/icon.jpg" --out "$square" >/dev/null
+sips -s format png "$repo_root/docs/assets/icon.png" --out "$square" >/dev/null
 width="$(sips -g pixelWidth "$square" | awk '/pixelWidth/ {print $2}')"
 height="$(sips -g pixelHeight "$square" | awk '/pixelHeight/ {print $2}')"
 side="$width"

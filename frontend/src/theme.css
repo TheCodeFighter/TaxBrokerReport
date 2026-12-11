@@ -1,5 +1,6 @@
-/* Design tokens. The colors come from the project icon (docs/assets/icon.jpg): green #304C44,
-   dark green #304641, near-black #0B1314, light grey #E0E5E6 and grey #7D8081. Text on its
+/* Design tokens. The colors come from the project icon (docs/assets/icon.svg): green #304C44,
+   dark green #304641, near-black #0B1314 and light grey #E0E5E6. The grey #7D8081 is from the first
+   version of the icon and is kept for the borders. Text on its
    background is at least 4.5:1 (WCAG AA); the muted text of the light theme is the grey darkened
    for that. The error and warning colors are the only ones outside the icon palette: a red and an
    amber that read on both backgrounds. A status in order (ok) is the icon green, or the light grey

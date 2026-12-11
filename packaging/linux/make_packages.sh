@@ -61,7 +61,7 @@ set_times() {
 sed -e "s/@VERSION@/$version/g" -e "s/@ARCH@/$cpu/g" "$input/packaging/README.txt" >"$work/README.txt"
 
 # The icon: the project image as a 256 x 256 PNG without date chunks.
-magick "$input/icon.jpg" -resize 256x256 -background none -gravity center -extent 256x256 \
+magick "$input/icon.png" -resize 256x256 -background none -gravity center -extent 256x256 \
     -strip -define png:exclude-chunks=date,time "$work/taxbroker.png"
 
 mkdir -p "$output"

@@ -126,17 +126,37 @@ class PathOverride {
     bool mHadOld = false;
 };
 
-/// Uses up every free file handle of the process. `releaseOne` frees one for a test socket; the
-/// destructor frees all and restores the limit.
+/// Closes a file handle when it goes out of scope, also when an assertion ends the test early.
+class ClosingHandle {
+  public:
+    explicit ClosingHandle(int aHandle) : mHandle(aHandle) {}
+
+    ClosingHandle(const ClosingHandle&) = delete;
+    ClosingHandle& operator=(const ClosingHandle&) = delete;
+
+    ~ClosingHandle() {
+        if (mHandle >= 0)
+        {
+            ::close(mHandle);
+        }
+    }
+
+    /// The handle; -1 when it could not be opened.
+    [[nodiscard]] int get() const {
+        return mHandle;
+    }
+
+  private:
+    int mHandle;
+};
+
+/// Uses up every free file handle of the process. The destructor frees all and restores the
+/// limit.
 class UsedUpFileHandles {
   public:
     UsedUpFileHandles() {
-        // One spare handle is opened first and counted in the limit. `releaseOne` closes it, so a
-        // free handle is there even when the open handles have no gaps (it depends on the machine).
-        mSpare = ::open("/dev/null", O_RDONLY);
-
-        // Lower the limit to just above the highest open handle (the spare included), so the
-        // gaps below it are all there is to fill.
+        // Lower the limit to just above the highest open handle, so the gaps below it are all
+        // there is to fill.
         const int highest = std::accumulate(
             std::filesystem::directory_iterator("/proc/self/fd"),
             std::filesystem::directory_iterator(),
@@ -177,12 +197,6 @@ class UsedUpFileHandles {
         return mIsFull;
     }
 
-    /// Frees the spare handle, so exactly one handle is free for a test socket.
-    void releaseOne() {
-        ::close(mSpare);
-        mSpare = -1;
-    }
-
     void releaseAll() {
         for (const int handle : mHandles)
         {
@@ -191,18 +205,11 @@ class UsedUpFileHandles {
 
         mHandles.clear();
 
-        if (mSpare >= 0)
-        {
-            ::close(mSpare);
-            mSpare = -1;
-        }
-
         ::setrlimit(RLIMIT_NOFILE, &mOldLimit);
     }
 
   private:
     std::vector<int> mHandles;
-    int mSpare = -1; ///< The handle `releaseOne` frees; -1 once it is closed.
     rlimit mOldLimit{};
     bool mIsFull = false; ///< Set by the constructor.
 };
@@ -971,29 +978,29 @@ TEST_F(ServerTest, FailingHandlerGivesInternalErrorWithoutDetail) {
 TEST_F(ServerTest, AcceptWaitsAndThenRecoversWhenTheProcessRunsOutOfFileHandles) {
     RunningHttpServer server(testOptions(), okHandler);
 
-    // Every handle is in use, then one is freed for the test's own socket. The server cannot
-    // accept this connection (it has no handle for it), but the connection stays queued.
+    // The test's own socket is opened first: a handle freed later could be taken by another
+    // thread before the test uses it. Then every handle is in use. The server cannot accept the
+    // connection (it has no handle for it), but the connection stays queued.
+    const ClosingHandle client(::socket(AF_INET, SOCK_STREAM, 0));
+
+    ASSERT_GE(client.get(), 0);
+
     UsedUpFileHandles handles;
 
     ASSERT_TRUE(handles.isFull());
-
-    handles.releaseOne();
-
-    const int client = ::socket(AF_INET, SOCK_STREAM, 0);
-
-    ASSERT_GE(client, 0);
 
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_port = htons(server.port());
     ::inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
-    const int connected = ::connect(client, reinterpret_cast<sockaddr*>(&address), sizeof(address));
+    const int connected =
+        ::connect(client.get(), reinterpret_cast<sockaddr*>(&address), sizeof(address));
 
     ASSERT_EQ(connected, 0);
 
     const std::string request = getRequest(server.port(), "/");
 
-    ASSERT_EQ(::send(client, request.data(), request.size(), 0),
+    ASSERT_EQ(::send(client.get(), request.data(), request.size(), 0),
               static_cast<ssize_t>(request.size()));
 
     // A waiting connection that cannot be accepted must not make the server spin. A busy loop
@@ -1009,14 +1016,14 @@ TEST_F(ServerTest, AcceptWaitsAndThenRecoversWhenTheProcessRunsOutOfFileHandles)
     handles.releaseAll();
 
     timeval timeout{5, 0};
-    ::setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    ::setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 
     std::string received;
     char buffer[512];
 
     while (received.find("\r\n\r\nok") == std::string::npos)
     {
-        const ssize_t count = ::recv(client, buffer, sizeof(buffer), 0);
+        const ssize_t count = ::recv(client.get(), buffer, sizeof(buffer), 0);
 
         if (count <= 0)
         {
@@ -1025,8 +1032,6 @@ TEST_F(ServerTest, AcceptWaitsAndThenRecoversWhenTheProcessRunsOutOfFileHandles)
 
         received.append(buffer, static_cast<std::size_t>(count));
     }
-
-    ::close(client);
 
     EXPECT_EQ(received.rfind("HTTP/1.1 200", 0), 0U);
 
