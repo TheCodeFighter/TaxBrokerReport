@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon_round.svg" alt="TaxBrokerReport" width="238"/>
+<img src="docs/assets/icon_round.svg" alt="TaxBrokerReport" width="357"/>
 
 # TaxBrokerReport
 
@@ -33,7 +33,7 @@ kot osnutke.
 
 **Podprti posredniki:** Trade Republic (CSV) in Interactive Brokers (Flex Query, XML).
 
-<p align="center"><img src="docs/user/images/app_demo_sl.webp" alt="Kratek prikaz: naloži izvoze, odgovori na vprašanja, prenesi XML" width="520"/></p>
+<p align="center"><img src="docs/user/images/app_demo_sl.webp" alt="Kratek prikaz: naloži izvoze, odgovori na vprašanja, prenesi XML" width="800"/></p>
 
 Program ne ugiba. Kadar datoteke same ne zadoščajo, vpraša vas; kadar ne more pripraviti varnega
 rezultata, poročilo blokira in pove, zakaj. Preverjanja datotek XML v eDavkih so zapisana v
