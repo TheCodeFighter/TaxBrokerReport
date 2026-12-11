@@ -641,8 +641,10 @@ body {
   margin-top: var(--space-2);
 }
 
+/* A flex item drops the space at the end of the label, so the gap stands in for it. */
 .block-list > li.summary-total {
   display: flex;
+  column-gap: 0.3em;
   margin-top: 0;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius);

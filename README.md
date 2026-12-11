@@ -33,7 +33,7 @@ eDavki as drafts.
 
 **Supported brokers:** Trade Republic (CSV) and Interactive Brokers (Flex Query, XML).
 
-<p align="center"><img src="docs/user/images/app_00_pozdravna_stran.png" alt="The welcome page of the app" width="520"/></p>
+<p align="center"><img src="docs/user/images/app_demo_en.webp" alt="Short demo: load the exports, answer the questions, download the XML" width="520"/></p>
 
 The program never guesses. When the files alone cannot decide, it asks you; when it cannot produce
 a safe result, it blocks the report and tells you why. The checks of the XML in eDavki are recorded
