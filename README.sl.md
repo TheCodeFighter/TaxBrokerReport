@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon_round.svg" alt="TaxBrokerReport" width="160"/>
+<img src="docs/assets/icon_round.svg" alt="TaxBrokerReport" width="238"/>
 
 # TaxBrokerReport
 
