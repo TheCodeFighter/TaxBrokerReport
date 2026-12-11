@@ -226,3 +226,15 @@ CMD ["/package/packaging/make_packages.sh"]
 FROM taxbrokerreport-dev AS e2e
 
 RUN apk add --no-cache chromium
+
+# Open Sans (from the Chromium package) has no ↑ ↓ ✕ of the file list buttons, so the pictures of
+# scripts/screenshots.sh showed empty buttons. DejaVu Sans has them; Open Sans stays the page font
+# and DejaVu Sans is only the fallback for a missing character.
+RUN apk add --no-cache font-dejavu \
+    && printf '%s\n' \
+        '<?xml version="1.0"?>' \
+        '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">' \
+        '<fontconfig>' \
+        '  <alias><family>system-ui</family><prefer><family>Open Sans</family><family>DejaVu Sans</family></prefer></alias>' \
+        '  <alias><family>sans-serif</family><prefer><family>Open Sans</family><family>DejaVu Sans</family></prefer></alias>' \
+        '</fontconfig>' > /etc/fonts/local.conf
