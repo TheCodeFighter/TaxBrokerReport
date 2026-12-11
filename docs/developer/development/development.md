@@ -147,13 +147,22 @@ scripts/build.sh prod           # the production image builds and embeds it in i
   together and have no known advisory (checked with `npm audit`).
 - **Size budget.** Not compressed: `assets/app.js` 192 KiB (it holds the guide text of the Manual page), `assets/app.css` 16 KiB,
   `assets/logo.webp` 12 KB, `index.html` 4 KB. `scripts/frontend.sh check` fails above them.
-- **Logo.** `frontend/src/assets/logo.webp` is made once from `docs/assets/icon.jpg`, with
-  ImageMagick in a throwaway container (ImageMagick is not part of any image):
+- **Icon and logo.** `docs/assets/icon.svg` is the source of every icon: flat colors from
+  `theme.css`, no shading. `docs/assets/icon_round.svg` is the same picture without the square
+  background (the `<rect>`), for the README; change both together. `docs/assets/icon.png`
+  (1024 px, for the Linux and macOS packages) and `frontend/src/assets/logo.webp` (the app logo
+  and favicon; 576 px, twice the 288 px of the welcome page, so it stays sharp on a 2× screen)
+  are made once from it, in a throwaway container (`rsvg-convert` and
+  `imagemagick-webp` are part of no image). `resources/windows/taxbroker.ico` is made from `icon.png` too (see
+  `resources/windows/README.md`).
 
   ```sh
   docker run --rm -v "$PWD":/w -w /w alpine:3.24 sh -c \
-    'apk add --no-cache imagemagick imagemagick-webp imagemagick-jpeg >/dev/null &&
-     magick docs/assets/icon.jpg -resize 192x192 -quality 80 -define webp:method=6 \
+    'apk add --no-cache rsvg-convert imagemagick imagemagick-webp >/dev/null &&
+     rsvg-convert -w 1024 -h 1024 docs/assets/icon.svg -o /tmp/icon.png &&
+     magick /tmp/icon.png -alpha off -strip -define png:exclude-chunks=date,time \
+       docs/assets/icon.png &&
+     magick docs/assets/icon.png -resize 576x576 -quality 80 -define webp:method=6 \
        frontend/src/assets/logo.webp'
   ```
 

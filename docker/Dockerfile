@@ -170,7 +170,7 @@ CMD ["./taxbroker_server"]
 # binaries of the builder, the packaging files and the
 # tools that make the tar.gz, the .deb and the AppImage (`packaging/linux/make_packages.sh`, run
 # by `scripts/package.sh`). `dpkg` gives dpkg-deb, `squashfs-tools` the image of the AppImage,
-# `desktop-file-utils` the check of the menu entry and `imagemagick` (with its JPEG reader) the PNG icon.
+# `desktop-file-utils` the check of the menu entry and `imagemagick` the PNG icon.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS package
 
 RUN apk add --no-cache \
@@ -182,7 +182,6 @@ RUN apk add --no-cache \
     findutils \
     gzip \
     imagemagick \
-    imagemagick-jpeg \
     squashfs-tools \
     tar
 
@@ -213,7 +212,7 @@ WORKDIR /package
 COPY --from=builder /workspace/build/src/taxbroker /workspace/build/src/taxbroker_server /package/
 COPY --from=builder /workspace/LICENSE /workspace/THIRD_PARTY_NOTICES.txt /package/
 COPY --from=builder /workspace/build/taxbroker.cdx.json /package/taxbroker.cdx.json
-COPY --from=builder /workspace/docs/assets/icon.jpg /package/icon.jpg
+COPY --from=builder /workspace/docs/assets/icon.png /package/icon.png
 COPY --from=builder /workspace/packaging/linux /package/packaging
 RUN mv /tmp/runtime /package/runtime
 
