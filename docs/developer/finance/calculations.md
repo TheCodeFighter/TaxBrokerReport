@@ -93,8 +93,10 @@ user-entered official rate must have no more than eight decimals and is not roun
 `importFixedPoint` retains the exact source sign, canonical decimal value and discarded digits.
 Trade and action `UnitSourceEvidence` entries additionally retain the original text and its source
 reference. Trade-side normalization changes stored units, not the signed source evidence. True
-zero remains valid where the field permits it; a nonzero fee, tax or required amount that rounds
-to zero is rejected rather than silently lost. Parser diagnostics keep their existing codes.
+zero remains valid where the field permits it; a nonzero tax or required amount that rounds to zero
+is rejected rather than silently lost. A nonzero fee that rounds to zero is stored as 0, because a
+fee is informational and never changes a FURS value (see "Broker fees"). Parser diagnostics keep
+their existing codes.
 
 Unit examples:
 
@@ -711,6 +713,11 @@ Broker fees remain part of the imported event. A fee is stored as a positive `Mo
 its original currency, broker, event date, and source reference. An empty fee field means zero.
 The app must not infer a fee from a difference between unit price, units, transaction amount, or
 cash movement.
+
+A fee below 0.00005 of its currency (half the smallest `Money` step, 0.0001) is read and stored
+as 0 instead of rejecting the whole row. An IBKR fractional buy of 0.0004 units can have a
+commission of EUR 0.000023172. The sign is checked on the source text, so a positive fee of that
+size is still a sign error.
 
 Fees do not change:
 
