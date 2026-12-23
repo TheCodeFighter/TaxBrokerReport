@@ -344,8 +344,10 @@ Rules (each one is a row of the parser fixtures):
    writes. The source row of an event is the line of its element's start tag (IBKR writes one row
    element per line), so the user finds it in any text editor.
 2. **Signs.** Buy: `quantity` > 0 and `proceeds` < 0. Sell: `quantity` < 0 and `proceeds` > 0.
-   `ibCommission` ≤ 0 and `taxes` ≤ 0 (a cost; 0 occurs, a blank one is 0). A sign that disagrees
-   with `buySell` rejects the row, as for Trade Republic. A rejected row gets one error, the first
+   `ibCommission` ≤ 0 and `taxes` ≤ 0 (a cost; 0 occurs, a blank one is 0). The sign of a fee is
+   read from the source text, so a cost below 0.00005 of its currency (half the smallest stored
+   step, 0.0001), which is stored as 0, is still valid, and a positive one of that size is still
+   a sign error. A sign that disagrees with `buySell` rejects the row, as for Trade Republic. A rejected row gets one error, the first
    check that fails, in this order: cancellation (rule 7), a missing attribute, the format of each
    field (an empty value is a missing field, any other is an invalid value), then the signs. A row
    with several faults is therefore reported one at a time.

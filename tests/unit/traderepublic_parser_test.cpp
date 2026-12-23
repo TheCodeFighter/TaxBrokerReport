@@ -15451,7 +15451,7 @@ TEST(TradeRepublicParserTest, RejectsTradeAmountBelowHalfStep) {
     EXPECT_EQ(error.mMessage.find("0.000"), std::string::npos);
 }
 
-TEST(TradeRepublicParserTest, RejectsTradeFeeBelowHalfStep) {
+TEST(TradeRepublicParserTest, FeeBelowHalfStepIsStoredAsZero) {
     SyntheticCsvRow row{
         .mDatetime = "2024-01-15T10:00:00.000Z",
         .mDate = "2024-01-15",
@@ -15463,7 +15463,7 @@ TEST(TradeRepublicParserTest, RejectsTradeFeeBelowHalfStep) {
         .mShares = "1.0000000000",
         .mPrice = "10.000000",
         .mAmount = "-10.00",
-        .mFee = "",
+        .mFee = "-0.00004",
         .mTax = "",
         .mCurrency = "EUR",
         .mOriginalAmount = "",
@@ -15472,22 +15472,45 @@ TEST(TradeRepublicParserTest, RejectsTradeFeeBelowHalfStep) {
         .mTransactionId = "synthetic-validation",
     };
 
-    const auto accepted = parseRows({row});
+    const auto result = parseRows({row});
 
-    ASSERT_TRUE(accepted.mDiagnostics.empty());
-    ASSERT_EQ(accepted.mStatement.mTradeInstruments.size(), 1U);
-    ASSERT_EQ(accepted.mStatement.mTradeInstruments.front().mTransactions.size(), 1U);
+    ASSERT_TRUE(result.mDiagnostics.empty());
+    ASSERT_EQ(result.mStatement.mTradeInstruments.size(), 1U);
+    ASSERT_EQ(result.mStatement.mTradeInstruments.front().mTransactions.size(), 1U);
 
-    const auto& transaction = accepted.mStatement.mTradeInstruments.front().mTransactions.front();
+    const auto& transaction = result.mStatement.mTradeInstruments.front().mTransactions.front();
 
     EXPECT_EQ(transaction.mMetadata.mTaxDate, makeDate(2024, 1, 15));
     EXPECT_EQ(transactionId(transaction.mMetadata), "synthetic-validation");
-    EXPECT_EQ(transaction.mUnits, 100'000'000);
-    EXPECT_EQ(transaction.mUnitPrice, 1'000'000'000);
-    EXPECT_EQ(transaction.mAmount, 100'000);
+    EXPECT_EQ(transaction.mUnits, 100'000'000);       // 1 unit at 8 decimals
+    EXPECT_EQ(transaction.mUnitPrice, 1'000'000'000); // EUR 10 at 8 decimals
+    EXPECT_EQ(transaction.mAmount, 100'000);          // EUR 10 at 4 decimals
     EXPECT_EQ(transaction.mCurrency, Currency::EUR);
+    EXPECT_EQ(transaction.mFeePaid, 0); // fee 0.00004 rounds to 0.0000
+}
 
-    row.mFee = "-0.00004";
+TEST(TradeRepublicParserTest, TinyPositiveFeeIsRejected) {
+    SyntheticCsvRow row{
+        .mDatetime = "2024-01-15T10:00:00.000Z",
+        .mDate = "2024-01-15",
+        .mCategory = "TRADING",
+        .mType = "BUY",
+        .mAssetClass = "STOCK",
+        .mName = "Synthetic Test Share",
+        .mSymbol = "XX9000000001",
+        .mShares = "1.0000000000",
+        .mPrice = "10.000000",
+        .mAmount = "-10.00",
+        .mFee = "0.00004",
+        .mTax = "",
+        .mCurrency = "EUR",
+        .mOriginalAmount = "",
+        .mOriginalCurrency = "",
+        .mFxRate = "",
+        .mTransactionId = "synthetic-validation",
+    };
+
+    // A fee is negative; a positive one is wrong even when it rounds to zero.
     const TemporaryCsvFile csvFile{{row}};
     tr::TradeRepublicParser parser;
 
@@ -15508,7 +15531,7 @@ TEST(TradeRepublicParserTest, RejectsTradeFeeBelowHalfStep) {
     EXPECT_EQ(error.mSourceFile, csvFile.path().filename().string());
     EXPECT_EQ(error.mRowIndex, 2U);
     EXPECT_EQ(error.mTransactionId, "synthetic-validation");
-    EXPECT_EQ(error.mMessage.find("0.000"), std::string::npos);
+    EXPECT_EQ(error.mMessage.find("0.000"), std::string::npos); // no financial value in the text
 }
 
 TEST(TradeRepublicParserTest, RejectsDividendNegativeAmount) {

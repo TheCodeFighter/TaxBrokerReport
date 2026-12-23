@@ -1811,6 +1811,82 @@ TEST(IbkrParserTradeRowTest, PositiveCommissionIsASignError) {
     EXPECT_EQ(result.mDiagnostics.front().mField, "ibCommission");
 }
 
+TEST(IbkrParserTradeRowTest, CommissionBelowHalfATickIsStoredAsZero) {
+    // A fractional buy: the commission EUR 0.000023172 is a real cost below half a tick of Money
+    // (EUR 0.00005). The row is read and the fee is 0; it never changes a form value.
+    const auto result = parseText(statementWithRows(
+        R"(<Trade transactionID="T50" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="EUR" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="0.0004" tradePrice="115.86" proceeds="-0.046344" ibCommission="-0.000023172" ibCommissionCurrency="EUR" taxes="0" notes="FP;P" multiplier="1"/>)",
+        "",
+        ""));
+
+    ASSERT_TRUE(result.mDiagnostics.empty());
+
+    const auto* trade = findTrade(result, "T50");
+
+    ASSERT_NE(trade, nullptr);
+
+    EXPECT_EQ(trade->mUnits, 40'000); // 0.0004 units at 8 decimals
+    EXPECT_EQ(trade->mAmount, 463);   // |proceeds| 0.046344 rounds to 0.0463 at 4 decimals
+    EXPECT_EQ(trade->mFeePaid, 0);    // 0.000023172 rounds to 0.0000
+}
+
+TEST(IbkrParserTradeRowTest, CommissionOfHalfATickRoundsUp) {
+    const auto result = parseText(statementWithRows(
+        R"(<Trade transactionID="T51" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="EUR" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="0.0004" tradePrice="115.86" proceeds="-0.046344" ibCommission="-0.00005" ibCommissionCurrency="EUR" taxes="0" notes="FP;P" multiplier="1"/>)",
+        "",
+        ""));
+
+    ASSERT_TRUE(result.mDiagnostics.empty());
+
+    const auto* trade = findTrade(result, "T51");
+
+    ASSERT_NE(trade, nullptr);
+
+    EXPECT_EQ(trade->mFeePaid, 1); // 0.00005 rounds half away from zero to EUR 0.0001
+}
+
+TEST(IbkrParserTradeRowTest, TransactionTaxBelowHalfATickIsStoredAsZero) {
+    const auto result = parseText(statementWithRows(
+        R"(<Trade transactionID="T52" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="EUR" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="0.0004" tradePrice="115.86" proceeds="-0.046344" ibCommission="-0.0001" ibCommissionCurrency="EUR" taxes="-0.00004" notes="FP;P" multiplier="1"/>)",
+        "",
+        ""));
+
+    ASSERT_TRUE(result.mDiagnostics.empty());
+
+    const auto* trade = findTrade(result, "T52");
+
+    ASSERT_NE(trade, nullptr);
+
+    EXPECT_EQ(trade->mFeePaid, 1);            // 0.0001 at 4 decimals
+    EXPECT_EQ(trade->mTransactionTaxPaid, 0); // 0.00004 rounds to 0.0000
+}
+
+TEST(IbkrParserTradeRowTest, TinyPositiveCommissionIsASignError) {
+    // Stored as 0 it would look fine, so the sign is taken from the source text.
+    const auto result = parseText(statementWithRows(
+        R"(<Trade transactionID="T53" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="EUR" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="0.0004" tradePrice="115.86" proceeds="-0.046344" ibCommission="0.000023172" ibCommissionCurrency="EUR" taxes="0" notes="FP;P" multiplier="1"/>)",
+        "",
+        ""));
+
+    ASSERT_EQ(result.mDiagnostics.size(), 1U);
+    EXPECT_EQ(result.mDiagnostics.front().mCode, DiagnosticCode::InconsistentValue);
+    EXPECT_EQ(result.mDiagnostics.front().mField, "ibCommission");
+    EXPECT_EQ(findTrade(result, "T53"), nullptr);
+}
+
+TEST(IbkrParserTradeRowTest, CommissionOfTheSmallestMoneyValueIsInvalid) {
+    // -922337203685477.5808 is the smallest Money value; its positive amount does not fit.
+    const auto result = parseText(statementWithRows(
+        R"(<Trade transactionID="T54" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="EUR" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="0.0004" tradePrice="115.86" proceeds="-0.046344" ibCommission="-922337203685477.5808" ibCommissionCurrency="EUR" taxes="0" notes="FP;P" multiplier="1"/>)",
+        "",
+        ""));
+
+    ASSERT_EQ(result.mDiagnostics.size(), 1U);
+    EXPECT_EQ(result.mDiagnostics.front().mCode, DiagnosticCode::InvalidValue);
+    EXPECT_EQ(result.mDiagnostics.front().mField, "ibCommission");
+    EXPECT_EQ(findTrade(result, "T54"), nullptr);
+}
+
 TEST(IbkrParserTradeRowTest, PositiveTaxesIsASignError) {
     const auto result = parseText(statementWithRows(
         R"(<Trade transactionID="T36" levelOfDetail="EXECUTION" transactionType="ExchTrade" assetCategory="STK" subCategory="COMMON" description="SYNTHETIC EXAMPLE C INC" isin="US0000000036" currency="USD" tradeDate="20240701" dateTime="20240701;140000" buySell="BUY" quantity="5" tradePrice="20" proceeds="-100" ibCommission="-1" ibCommissionCurrency="USD" taxes="0.5" notes="" multiplier="1"/>)",

@@ -2009,16 +2009,22 @@ std::optional<Money> TradeRepublicParser::parseFeePaid(std::string_view aValue) 
         return Money{0};
     }
 
-    const auto imported = importFixedPoint(aValue, MONEY_SCALE);
+    // A fee is information only: one below half a tick is stored as 0 instead of rejecting the row.
+    const auto imported = importFixedPoint(aValue, MONEY_SCALE, ValuePolicy::Signed, false);
     const auto* value = std::get_if<ParsedFixedPoint>(&imported);
-    const auto signedFee = value ? std::optional<Money>{value->mValue} : std::nullopt;
 
-    if (!signedFee || *signedFee > 0 || *signedFee == std::numeric_limits<Money>::min())
+    if (!value || value->mValue == std::numeric_limits<Money>::min())
     {
         return std::nullopt;
     }
 
-    return std::abs(*signedFee);
+    // The sign comes from the source text: a tiny positive fee is stored as 0 but is still wrong.
+    if (value->mSourceNonzero && !value->mSourceNegative)
+    {
+        return std::nullopt;
+    }
+
+    return std::abs(value->mValue);
 }
 
 Currency TradeRepublicParser::parseCurrency(std::string_view aValue) {

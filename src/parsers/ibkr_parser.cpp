@@ -633,23 +633,25 @@ struct TradeFields {
 };
 
 /// A fee or tax attribute: a blank one is zero, a value must be zero or negative (it is a cost).
-/// Returns the positive amount, or none for a value that is not a valid amount.
+/// Returns the positive amount (a cost below half a tick is stored as 0), or none for a bad value.
 std::optional<Money> readCost(const std::string_view aText, bool& aHasWrongSign) {
     if (aText.empty())
     {
         return Money{0};
     }
 
-    const auto value = readMoney(aText);
+    const auto imported = importFixedPoint(aText, MONEY_SCALE, ValuePolicy::Signed, false);
+    const ParsedFixedPoint* parsed = std::get_if<ParsedFixedPoint>(&imported);
 
-    if (!value)
+    if (!parsed || parsed->mValue == std::numeric_limits<Money>::min())
     {
         return std::nullopt;
     }
 
-    aHasWrongSign = *value > 0;
+    // The sign comes from the source text: a tiny positive cost is stored as 0 but is still wrong.
+    aHasWrongSign = parsed->mSourceNonzero && !parsed->mSourceNegative;
 
-    return std::abs(*value);
+    return std::abs(parsed->mValue);
 }
 
 /// The side of a trade from `buySell`; none for any other text.
